@@ -32,6 +32,12 @@ agent = [
     "langchain-ollama>=1.2,<2",
     "langchain-google-genai>=4.5,<5",
 ]
+# Tracing (docs/ARCHITECTURE.md §9). langfuse is MIT; it pulls in
+# OpenTelemetry (Apache-2.0), httpx (BSD-3-Clause), wrapt (BSD-2-Clause) and
+# backoff (MIT). Off unless LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY are set.
+obs = [
+    "langfuse>=5.3,<6",
+]
 # Offline ingestion from video. Never installed in CI: ultralytics is
 # AGPL-3.0 (see docs/DECISIONS.md D-01) and pulls in PyTorch.
 video = [

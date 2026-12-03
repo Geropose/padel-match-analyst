@@ -1,13 +1,21 @@
-"""Shared helpers for building tiny, hand-checkable matches."""
+"""Shared fixtures and helpers for building tiny, hand-checkable matches."""
 
 from collections.abc import Sequence
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from padel_analyst.schema import PLAYERS, Match, MatchMeta, make_match
 
 Point = tuple[float, float] | None
+
+
+@pytest.fixture(autouse=True)
+def _no_real_tracing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never send traces, even on a machine with Langfuse keys in its environment."""
+    for name in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL"):
+        monkeypatch.delenv(name, raising=False)
 
 
 def build_events(tracks: dict[str, Sequence[Point]], hz: float = 10.0) -> pd.DataFrame:

@@ -13,6 +13,9 @@ from langgraph.types import Checkpointer, Command
 
 from padel_analyst.agent.graph import AgentDeps, build_graph, checkpoint_serde
 from padel_analyst.agent.state import AgentState
+from padel_analyst.agent.tracing import get_callbacks, trace_metadata
+
+RUN_NAME = "padel-agent"
 
 
 @dataclass(frozen=True)
@@ -28,14 +31,32 @@ class Step:
 
 
 class AgentRunner:
-    """The compiled agent plus its checkpointer (in memory unless one is given)."""
+    """The compiled agent plus its checkpointer (in memory unless one is given).
 
-    def __init__(self, deps: AgentDeps, checkpointer: Checkpointer = None) -> None:
+    ``callbacks`` go to every invocation; ``None`` means the Langfuse handler
+    when its keys are set, nothing otherwise (``agent/tracing.py``).
+    """
+
+    def __init__(
+        self,
+        deps: AgentDeps,
+        checkpointer: Checkpointer = None,
+        callbacks: list[Any] | None = None,
+    ) -> None:
         self.graph = build_graph(deps, checkpointer or InMemorySaver(serde=checkpoint_serde()))
+        self.callbacks = get_callbacks() if callbacks is None else callbacks
 
     @staticmethod
     def _config(thread_id: str) -> dict[str, Any]:
         return {"configurable": {"thread_id": thread_id}}
+
+    def _invoke(self, value: Any, thread_id: str) -> dict[str, Any]:
+        config = self._config(thread_id) | {
+            "callbacks": self.callbacks,
+            "metadata": trace_metadata(thread_id),
+            "run_name": RUN_NAME,
+        }
+        return self.graph.invoke(value, config)
 
     def _step(self, thread_id: str, out: dict[str, Any]) -> Step:
         state = self.graph.get_state(self._config(thread_id)).values
@@ -44,12 +65,10 @@ class AgentRunner:
 
     def start(self, question: str, match_id: str, thread_id: str) -> Step:
         """Begin a thread with ``question`` about ``match_id``."""
-        out = self.graph.invoke(
-            {"question": question, "match_id": match_id}, self._config(thread_id)
-        )
+        out = self._invoke({"question": question, "match_id": match_id}, thread_id)
         return self._step(thread_id, out)
 
     def resume(self, thread_id: str, value: Any) -> Step:
         """Answer the pending interrupt of ``thread_id`` (a reply, or a review decision)."""
-        out = self.graph.invoke(Command(resume=value), self._config(thread_id))
+        out = self._invoke(Command(resume=value), thread_id)
         return self._step(thread_id, out)

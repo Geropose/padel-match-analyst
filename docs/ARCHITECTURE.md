@@ -41,7 +41,7 @@ padel_analyst/
                   assign.py (tracks → A–D), pipeline.py           (extra: video)
   agent/          state.py, nodes.py, graph.py, models.py,
                   prompts.py, messages.py (textos fijos)          (extra: agent)
-  tracing.py      handler de Langfuse o no-op                     (extra: obs)
+                  tracing.py: handler de Langfuse o no-op         (extra: obs)
   store.py        almacenamiento de recomendaciones (SQLite)      (núcleo)
 scripts/          make_synthetic.py, ingest_video.py, ask.py
 evals/            build_questions.py, questions.jsonl, run_eval.py, baselines.py
@@ -312,19 +312,27 @@ locales (~7–8 GB) entran enteros en la VRAM con lugar para el contexto; los de
 
 ## 9. Observabilidad
 
-- `tracing.get_callbacks()` devuelve `[langfuse.langchain.CallbackHandler()]`
-  cuando están `LANGFUSE_PUBLIC_KEY` y `LANGFUSE_SECRET_KEY`; si no, `[]` y un
-  único aviso por proceso.
-- SDK de Langfuse para Python v5 (basado en OpenTelemetry; requiere Python
-  ≥ 3.11 y `langchain-core ≥ 1`). Los atributos de la traza
-  (`session_id = thread_id`, tags, versión) se fijan con `propagate_attributes`
-  o con las claves de metadata `langfuse_*`.
-- Las corridas de eval etiquetan cada traza con `version=<git sha>`,
-  `model=<proveedor:modelo>`, `split=dev|test` y `run_id`, para poder filtrar
-  y comparar dos corridas.
-- Los nodos determinísticos también se registran como spans, así la traza
-  muestra la decisión y el resultado de la verificación, no solo las llamadas
-  al LLM.
+- `agent/tracing.py` vive dentro de `agent/` porque la regla de capas solo
+  deja importar paquetes de LLM ahí. `get_callbacks()` devuelve
+  `[langfuse.langchain.CallbackHandler()]` cuando están `LANGFUSE_PUBLIC_KEY`
+  y `LANGFUSE_SECRET_KEY`; si no, `[]` y un único aviso por proceso.
+  `langfuse` se importa solo con el tracing prendido, así que el agente corre
+  sin el extra `obs`.
+- SDK de Langfuse para Python v5 (basado en OpenTelemetry). `AgentRunner`
+  pasa el handler en cada `invoke`, con `run_name="padel-agent"` y la clave de
+  metadata `langfuse_session_id = thread_id`: una pregunta con aclaración son
+  dos invocaciones, o sea dos trazas en una misma sesión.
+- Las corridas de eval envuelven todas las preguntas en
+  `propagate_attributes(version=<git sha>, tags=[run:…, system:…, split:…,
+  model:…], metadata={run_id, …, eval_set_hash})`, para filtrar y comparar dos
+  corridas. `summary.json` registra si la corrida se trazó (`traced`).
+- Los nodos determinísticos aparecen como spans sin código extra: el handler
+  registra cada nodo de LangGraph como un span de tipo chain, con su entrada y
+  su salida. La traza muestra el `ParsedQuestion`, la decisión, las llamadas a
+  herramientas y el resultado de `verify`, no solo las llamadas al LLM.
+- Los tests nunca mandan trazas: `tests/conftest.py` borra las claves del
+  entorno, y el test del camino prendido exporta a un exporter de
+  OpenTelemetry en memoria.
 
 ## 10. Ingesta desde video (offline)
 

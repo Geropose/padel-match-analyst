@@ -1,0 +1,7 @@
+# USD per million tokens, keyed "provider:model" or "provider:*".
+# Free tiers and local models cost 0, and the token counts are still reported.
+# Checked 2026-12-03 (docs/DECISIONS.md D-03): Gemini Flash models are free on
+# the free tier, within daily request caps.
+prices:
+  "ollama:*": {input: 0.0, output: 0.0}
+  "gemini:*": {input: 0.0, output: 0.0}

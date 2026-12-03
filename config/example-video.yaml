@@ -1,0 +1,20 @@
+# Example ingest config. Copy to config/<match_id>.yaml and fill in.
+# The video itself lives in data/raw/ and is never committed.
+match_id: video-01
+video: data/raw/video-01.mp4
+# Fragment of the video to process, in seconds of the video.
+start_s: 0
+end_s: 600
+sample_rate_hz: 10
+# Credit required by the video's licence (CC BY): channel and URL.
+attribution: "Video: <channel>, <url>, CC BY"
+# >= 4 floor points with known court position, no three on one line.
+# Pixel coordinates from scripts/pick_court_points.py.
+court_points:
+  - {image: [0, 0], court: [0.0, 3.05]}
+  - {image: [0, 0], court: [10.0, 3.05]}
+  - {image: [0, 0], court: [0.0, 16.95]}
+  - {image: [0, 0], court: [10.0, 16.95]}
+# Sets annotated by hand, in seconds of the fragment.
+segments:
+  - {name: set_1, start_s: 0, end_s: 600}

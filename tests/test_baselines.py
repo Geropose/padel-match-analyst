@@ -96,6 +96,27 @@ def test_run_script_writes_three_files(tmp_path: Path) -> None:
     assert len(summary["run"]["eval_set_hash"]) == 12
     assert summary["headline"]["abstention_recall"]["k"] == 10
     assert summary["headline"]["answer_accuracy"]["k"] == 0
+    assert summary["run"]["traced"] is False  # no Langfuse keys in tests
+
+
+def test_runs_are_traced_with_the_git_sha_as_version_and_filterable_tags() -> None:
+    meta = {
+        "run_id": "20261203T000000Z-agent-dev",
+        "system": "agent",
+        "split": "dev",
+        "model": "ollama:qwen3.5:9b",
+        "eval_set_hash": "fccefcab8c94",
+        "git_sha": "ad2e7d7",
+    }
+    attrs = run_eval.trace_tags(meta)
+    assert attrs["version"] == "ad2e7d7"
+    assert attrs["tags"] == [
+        "run:20261203T000000Z-agent-dev",
+        "system:agent",
+        "split:dev",
+        "model:ollama:qwen3.5:9b",
+    ]
+    assert attrs["metadata"]["eval_set_hash"] == "fccefcab8c94"
 
 
 def test_test_split_needs_confirmation(tmp_path: Path) -> None:

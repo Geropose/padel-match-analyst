@@ -28,6 +28,7 @@ from evals.build_questions import default_context
 from evals.harness import Interaction, System, Turn, run_question
 from evals.questions import EVALS_DIR, QUESTIONS_PATH, eval_set_hash, load_questions
 from evals.scoring import Scored, score, summarize
+from padel_analyst.agent import tracing
 
 RUNS_DIR = EVALS_DIR / "runs"
 SYSTEMS = ("always_abstain", "llm_no_tools", "agent")
@@ -127,6 +128,21 @@ def rescore(run_dir: Path) -> dict[str, Any]:
     return summary
 
 
+def trace_tags(run_meta: dict[str, Any]) -> dict[str, Any]:
+    """Langfuse attributes of a run: the git sha as version, and filterable tags.
+
+    Every trace of the run carries them, so two runs (or two versions) can be
+    compared in Langfuse. The thread id, which includes the question id, is the
+    session.
+    """
+    keys = ("run_id", "system", "split", "model", "eval_set_hash")
+    return {
+        "version": run_meta["git_sha"],
+        "tags": [f"{k.removesuffix('_id')}:{run_meta[k]}" for k in keys[:4]],
+        "metadata": {k: str(run_meta[k]) for k in keys},
+    }
+
+
 def format_summary(summary: dict[str, Any]) -> str:
     """Headline and secondary rates as ``k/n  rate  [ci]`` lines."""
     lines = [f"run {summary['run']['run_id']}  ({summary['questions']} questions)"]
@@ -168,20 +184,21 @@ def main(argv: list[str] | None = None) -> int:
     started = datetime.now(UTC)
     run_id = f"{started:%Y%m%dT%H%M%SZ}-{args.system}-{args.split}"
     print(f"run {run_id}")
-    interactions, scored, summary = run(system, args.split, run_id, args.limit)
-    summary = {
-        "run": {
-            "run_id": run_id,
-            "system": args.system,
-            "model": getattr(system, "model_label", None),
-            "split": args.split,
-            "limit": args.limit,
-            "started_utc": started.isoformat(timespec="seconds"),
-            "git_sha": git_sha(),
-            "eval_set_hash": eval_set_hash(),
-        },
-        **summary,
+    run_meta = {
+        "run_id": run_id,
+        "system": args.system,
+        "model": getattr(system, "model_label", None),
+        "split": args.split,
+        "limit": args.limit,
+        "started_utc": started.isoformat(timespec="seconds"),
+        "git_sha": git_sha(),
+        "eval_set_hash": eval_set_hash(),
+        "traced": tracing.tracing_enabled(),
     }
+    with tracing.trace_attributes(**trace_tags(run_meta)):
+        interactions, scored, summary = run(system, args.split, run_id, args.limit)
+    tracing.flush()
+    summary = {"run": run_meta, **summary}
     write_run(args.out / run_id, interactions, scored, summary)
     print(format_summary(summary))
     print(f"written to {args.out / run_id}")

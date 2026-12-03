@@ -1,0 +1,98 @@
+# Catálogo de ejercicios que el agente puede recomendar (get_drills).
+# El agente elige de esta lista; nunca inventa ejercicios.
+#
+# ESTADO: BORRADOR. Pendiente de validación por el dueño del repo, como
+# jugador (docs/DECISIONS.md D-07).
+#
+# focus:
+#   net_time    -> poco tiempo en la red
+#   transition  -> demasiado tiempo en el medio ("tierra de nadie")
+#   movement    -> poca distancia o velocidad para cubrir la cancha
+#   spacing     -> la pareja juega demasiado separada o demasiado junta
+
+drills:
+  - id: volea-volea-red
+    focus: net_time
+    name: Volea contra volea en la red
+    duration_min: 10
+    description: >
+      Los dos jugadores de la pareja en la red, a unos 2 m de ella, contra un
+      entrenador o una pareja que tira desde el fondo. Objetivo: sostener la
+      posición sin retroceder después de cada volea.
+
+  - id: bandeja-recuperar-red
+    focus: net_time
+    name: Bandeja y recuperación de la red
+    duration_min: 12
+    description: >
+      Globo del entrenador, bandeja hacia la reja y dos o tres pasos hacia
+      adelante para volver a la red antes del siguiente golpe. Cuenta como
+      fallo quedarse en el medio después de la bandeja.
+
+  - id: subida-tras-globo
+    focus: net_time
+    name: Subida a la red después de un globo propio
+    duration_min: 10
+    description: >
+      Desde el fondo, globo profundo y subida coordinada de la pareja a la red
+      mientras la pelota está en el aire.
+
+  - id: volea-transicion
+    focus: transition
+    name: Volea de transición con paso de ajuste
+    duration_min: 10
+    description: >
+      Subida desde el fondo con paso de ajuste (split step) a la altura de la
+      línea de saque, primera volea baja y cierre hasta la red. No se queda en
+      la línea de saque.
+
+  - id: devolucion-y-subida
+    focus: transition
+    name: Devolución y subida
+    duration_min: 12
+    description: >
+      Devolución de saque cruzada y avance inmediato a la red. Se repite hasta
+      que la subida sea un solo movimiento continuo.
+
+  - id: desplazamiento-lateral-fondo
+    focus: movement
+    name: Desplazamientos laterales en el fondo
+    duration_min: 8
+    description: >
+      Pelotas alternadas a los dos lados del fondo; desplazamiento lateral con
+      paso cruzado y vuelta al centro de la mitad propia después de cada golpe.
+
+  - id: salida-de-pared
+    focus: movement
+    name: Salida de pared y vuelta a posición
+    duration_min: 10
+    description: >
+      Pelota que rebota en la pared de fondo; golpe de salida y recuperación
+      inmediata de la posición de defensa.
+
+  - id: series-de-intensidad
+    focus: movement
+    name: Series cortas de intensidad
+    duration_min: 8
+    description: >
+      Series de 20 a 30 segundos de golpes continuos con desplazamiento,
+      descanso igual de largo. Trabaja la velocidad de los desplazamientos
+      cortos, que son los que deciden los puntos.
+
+  - id: cuerda-imaginaria
+    focus: spacing
+    name: Movimiento en paralelo ("cuerda imaginaria")
+    duration_min: 10
+    description: >
+      La pareja se mueve como unida por una cuerda de unos 3 a 4 m: cuando uno
+      sube, baja o se abre, el otro acompaña. El entrenador cambia la dirección
+      de las pelotas para forzar el ajuste.
+
+  - id: cobertura-del-centro
+    focus: spacing
+    name: Cobertura del centro
+    duration_min: 10
+    description: >
+      Pelotas por el medio de la cancha; la pareja acuerda quién toma cada una
+      y el otro cierra el hueco que queda. Corrige tanto la separación
+      excesiva como que los dos vayan a la misma pelota.

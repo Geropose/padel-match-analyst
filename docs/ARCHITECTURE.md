@@ -176,8 +176,9 @@ class Evidence(BaseModel):
     coverage: float           # 0–1, fracción visible en la ventana
 
 class ToolError(BaseModel):
-    code: Literal["unknown_match", "unknown_player", "invalid_window",
-                  "unknown_segment", "insufficient_coverage"]
+    code: Literal["unknown_tool", "invalid_arguments", "unknown_match",
+                  "unknown_player", "unknown_segment", "invalid_window",
+                  "insufficient_coverage"]
     detail: str
 ```
 
@@ -185,7 +186,7 @@ class ToolError(BaseModel):
 |---|---|---|
 | `get_match_info` | `match_id` | duración, equipos, tramos, frecuencia de muestreo, cobertura por jugador |
 | `distance_covered` | `match_id, player, window` | 1 Evidence (m) |
-| `zone_time` | `match_id, player, zone?, window` | 1 Evidence por zona pedida (fracción) + segundos |
+| `zone_time` | `match_id, player, zone?, window` | 2 Evidence por zona pedida: fracción del tiempo visible y segundos |
 | `speed_stats` | `match_id, player, stat: mean\|max, window` | 1 Evidence (m/s) |
 | `partner_spacing` | `match_id, team, window` | 1 Evidence (m) |
 | `rank_players` | `match_id, metric, window` | 4 Evidence, ordenadas |

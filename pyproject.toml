@@ -36,10 +36,12 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The repo root, so tests can import the evals package.
+pythonpath = ["."]
 addopts = "-q"
 
 [tool.coverage.run]
-source = ["padel_analyst"]
+source = ["padel_analyst", "evals"]
 # detect.py is the only module that touches ultralytics and a real video file.
 # Everything after detection (homography, assignment, resampling) is covered.
 omit = ["*/padel_analyst/ingest/detect.py"]

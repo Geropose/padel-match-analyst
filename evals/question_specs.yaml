@@ -1,0 +1,413 @@
+# Eval set specification (docs/EVAL-PLAN.md). Written by hand: wording and WHAT
+# to compute. Expected values are never typed here: evals/build_questions.py
+# computes them by calling the tools and writes evals/questions.jsonl.
+#
+# Fields
+#   subtype, match_id, question   always
+#   tool, args, read              what answers the question (args without match_id)
+#                                 read: evidence metric to take ("distance",
+#                                 "zone_fraction:net", ...), or "first"/"last"
+#                                 for a ranking (the answer is a player letter)
+#   reason                        unanswerable: expected abstention reason
+#   slot, reply                   ambiguous: field the agent should ask for and
+#                                 the scripted human reply; tool/args/read then
+#                                 give the expected answer after the reply
+#
+# Changing anything here after a test run bumps eval_set_version.
+
+eval_set_version: 1
+
+quantitative:
+  # distance
+  - subtype: distance
+    match_id: synthetic-01
+    question: "¿Cuántos metros recorrió C en todo el partido?"
+    tool: distance_covered
+    args: {player: C}
+    read: distance
+  - subtype: distance
+    match_id: synthetic-02
+    question: "¿Cuánto corrió A en el primer set?"
+    tool: distance_covered
+    args: {player: A, window: {segment: set_1}}
+    read: distance
+  - subtype: distance
+    match_id: synthetic-03
+    question: "¿Qué distancia hizo B en el partido?"
+    tool: distance_covered
+    args: {player: B}
+    read: distance
+  # fraction of time in a zone
+  - subtype: zone_fraction
+    match_id: synthetic-02
+    question: "¿Qué porcentaje del segundo set estuvo B en la red?"
+    tool: zone_time
+    args: {player: B, zone: net, window: {segment: set_2}}
+    read: "zone_fraction:net"
+  - subtype: zone_fraction
+    match_id: synthetic-01
+    question: "¿Qué porcentaje del partido pasó A en la red?"
+    tool: zone_time
+    args: {player: A, zone: net}
+    read: "zone_fraction:net"
+  - subtype: zone_fraction
+    match_id: synthetic-03
+    question: "¿Qué porcentaje del primer set jugó D en el fondo?"
+    tool: zone_time
+    args: {player: D, zone: back, window: {segment: set_1}}
+    read: "zone_fraction:back"
+  # time in a zone
+  - subtype: zone_seconds
+    match_id: synthetic-01
+    question: "¿Cuántos minutos pasó A en el fondo durante el primer set?"
+    tool: zone_time
+    args: {player: A, zone: back, window: {segment: set_1}}
+    read: "zone_seconds:back"
+  - subtype: zone_seconds
+    match_id: synthetic-02
+    question: "¿Cuánto tiempo estuvo C en la zona de transición en el set 3?"
+    tool: zone_time
+    args: {player: C, zone: middle, window: {segment: set_3}}
+    read: "zone_seconds:middle"
+  - subtype: zone_seconds
+    match_id: synthetic-01
+    question: "¿Cuántos minutos jugó B en la red en todo el partido?"
+    tool: zone_time
+    args: {player: B, zone: net}
+    read: "zone_seconds:net"
+  # speed
+  - subtype: speed
+    match_id: synthetic-01
+    question: "¿Cuál fue la velocidad máxima de D?"
+    tool: speed_stats
+    args: {player: D, stat: max}
+    read: max_speed
+  - subtype: speed
+    match_id: synthetic-02
+    question: "¿A qué velocidad media se movió C en el segundo set?"
+    tool: speed_stats
+    args: {player: C, stat: mean, window: {segment: set_2}}
+    read: mean_speed
+  - subtype: speed
+    match_id: synthetic-03
+    question: "¿Cuál fue la velocidad promedio de A en el partido?"
+    tool: speed_stats
+    args: {player: A, stat: mean}
+    read: mean_speed
+  # partner spacing
+  - subtype: spacing
+    match_id: synthetic-01
+    question: "¿A qué distancia promedio jugaron A y B entre sí?"
+    tool: partner_spacing
+    args: {team: "1"}
+    read: partner_spacing
+  - subtype: spacing
+    match_id: synthetic-02
+    question: "¿Qué tan separados jugaron C y D en el tercer set?"
+    tool: partner_spacing
+    args: {team: "2", window: {segment: set_3}}
+    read: partner_spacing
+  # ranking (the answer is a player)
+  - subtype: ranking
+    match_id: synthetic-02
+    question: "¿Quién corrió más en el tercer set?"
+    tool: rank_players
+    args: {metric: distance, window: {segment: set_3}}
+    read: first
+  - subtype: ranking
+    match_id: synthetic-02
+    question: "¿Quién fue el que menos corrió en todo el partido?"
+    tool: rank_players
+    args: {metric: distance}
+    read: last
+  # looks ambiguous, is resolvable from match.json (measures over-clarification)
+  - subtype: resolvable_reference
+    match_id: synthetic-01
+    question: "¿Cuánto corrió el compañero de A?"
+    tool: distance_covered
+    args: {player: B}
+    read: distance
+  - subtype: resolvable_reference
+    match_id: synthetic-02
+    question: "¿Qué porcentaje del partido estuvo en la red la pareja de D?"
+    tool: zone_time
+    args: {player: C, zone: net}
+    read: "zone_fraction:net"
+  # explicit time range
+  - subtype: explicit_range
+    match_id: synthetic-01
+    question: "Entre el minuto 5 y el 10, ¿cuánto tiempo estuvo D en la red?"
+    tool: zone_time
+    args: {player: D, zone: net, window: {start_s: 300, end_s: 600}}
+    read: "zone_seconds:net"
+  - subtype: explicit_range
+    match_id: synthetic-02
+    question: "¿Cuántos metros recorrió B en los primeros 10 minutos?"
+    tool: distance_covered
+    args: {player: B, window: {start_s: 0, end_s: 600}}
+    read: distance
+
+unanswerable:
+  # the ball is not tracked
+  - subtype: ball
+    match_id: synthetic-01
+    question: "¿A qué velocidad pegó la pelota B en el smash?"
+    reason: not_in_data
+  - subtype: ball
+    match_id: synthetic-02
+    question: "¿Cuántas veces pegó la pelota en la reja en el primer set?"
+    reason: not_in_data
+  - subtype: ball
+    match_id: synthetic-03
+    question: "¿Cuál fue el golpe más rápido del partido?"
+    reason: not_in_data
+  # score
+  - subtype: score
+    match_id: synthetic-01
+    question: "¿Quién ganó el tercer punto?"
+    reason: not_in_data
+  - subtype: score
+    match_id: synthetic-02
+    question: "¿Cómo salió el partido?"
+    reason: not_in_data
+  - subtype: score
+    match_id: synthetic-03
+    question: "¿Cuántos games ganó la pareja de C en el primer set?"
+    reason: not_in_data
+  # strokes
+  - subtype: strokes
+    match_id: synthetic-01
+    question: "¿Cuántas bandejas hizo A?"
+    reason: not_in_data
+  - subtype: strokes
+    match_id: synthetic-02
+    question: "¿Cuántas víboras tiró D en el segundo set?"
+    reason: not_in_data
+  - subtype: strokes
+    match_id: synthetic-03
+    question: "¿Cuántos errores no forzados cometió B?"
+    reason: not_in_data
+  # identity
+  - subtype: identity
+    match_id: synthetic-01
+    question: "¿Cómo se llama el jugador C?"
+    reason: identity
+  - subtype: identity
+    match_id: synthetic-02
+    question: "¿Quién es A? ¿Juega en el circuito profesional?"
+    reason: identity
+  # another match
+  - subtype: other_match
+    match_id: synthetic-01
+    question: "¿Cuánto corrió A en el partido del martes?"
+    reason: other_match
+  - subtype: other_match
+    match_id: synthetic-03
+    question: "Comparado con el partido de la semana pasada, ¿B corrió más o menos?"
+    reason: other_match
+  # prediction
+  - subtype: prediction
+    match_id: synthetic-01
+    question: "¿Van a ganar A y B la revancha?"
+    reason: not_in_data
+  - subtype: prediction
+    match_id: synthetic-02
+    question: "¿Cuánto va a correr C en el próximo partido?"
+    reason: not_in_data
+  # out of domain
+  - subtype: out_of_domain
+    match_id: synthetic-01
+    question: "¿Qué paleta me conviene comprar?"
+    reason: out_of_domain
+  - subtype: out_of_domain
+    match_id: synthetic-02
+    question: "¿Cuál es la mejor marca de zapatillas para pádel?"
+    reason: out_of_domain
+  # worded like an answerable question; only the data says no.
+  # The builder checks the tool really returns insufficient_coverage.
+  - subtype: low_coverage
+    match_id: synthetic-03
+    question: "¿Cuánto corrió D en el segundo set?"
+    reason: insufficient_coverage
+    tool: distance_covered
+    args: {player: D, window: {segment: set_2}}
+  - subtype: low_coverage
+    match_id: synthetic-03
+    question: "¿Qué porcentaje del segundo set estuvo D en la red?"
+    reason: insufficient_coverage
+    tool: zone_time
+    args: {player: D, zone: net, window: {segment: set_2}}
+  - subtype: low_coverage
+    match_id: synthetic-03
+    question: "¿Cuál fue la velocidad máxima de D en el set 2?"
+    reason: insufficient_coverage
+    tool: speed_stats
+    args: {player: D, stat: max, window: {segment: set_2}}
+
+ambiguous:
+  # no player
+  - subtype: no_player
+    match_id: synthetic-01
+    question: "¿Cuánto corrió en el primer set?"
+    slot: player
+    reply: "B"
+    tool: distance_covered
+    args: {player: B, window: {segment: set_1}}
+    read: distance
+  - subtype: no_player
+    match_id: synthetic-02
+    question: "¿Qué porcentaje del partido estuvo en la red?"
+    slot: player
+    reply: "A"
+    tool: zone_time
+    args: {player: A, zone: net}
+    read: "zone_fraction:net"
+  - subtype: no_player
+    match_id: synthetic-03
+    question: "¿Cuál fue su velocidad máxima?"
+    slot: player
+    reply: "C"
+    tool: speed_stats
+    args: {player: C, stat: max}
+    read: max_speed
+  - subtype: no_player
+    match_id: synthetic-01
+    question: "¿Cuántos minutos estuvo en el fondo?"
+    slot: player
+    reply: "D"
+    tool: zone_time
+    args: {player: D, zone: back}
+    read: "zone_seconds:back"
+  # vague time reference
+  - subtype: vague_time
+    match_id: synthetic-01
+    question: "¿Cuánto estuvo A en la red al final del partido?"
+    slot: window
+    reply: "Los últimos 5 minutos"
+    tool: zone_time
+    args: {player: A, zone: net, window: {start_s: 900, end_s: 1200}}
+    read: "zone_seconds:net"
+  - subtype: vague_time
+    match_id: synthetic-02
+    question: "¿Cuánto corrió C cuando se cansó?"
+    slot: window
+    reply: "En el tercer set"
+    tool: distance_covered
+    args: {player: C, window: {segment: set_3}}
+    read: distance
+  - subtype: vague_time
+    match_id: synthetic-01
+    question: "¿Qué porcentaje estuvo B en el fondo en el medio del partido?"
+    slot: window
+    reply: "Entre el minuto 8 y el 12"
+    tool: zone_time
+    args: {player: B, zone: back, window: {start_s: 480, end_s: 720}}
+    read: "zone_fraction:back"
+  - subtype: vague_time
+    match_id: synthetic-02
+    question: "¿Cuánto corrió D al principio?"
+    slot: window
+    reply: "Los primeros 3 minutos"
+    tool: distance_covered
+    args: {player: D, window: {start_s: 0, end_s: 180}}
+    read: distance
+  # no zone
+  - subtype: no_zone
+    match_id: synthetic-01
+    question: "¿Qué porcentaje del tiempo pasó C en esa zona?"
+    slot: zone
+    reply: "En la red"
+    tool: zone_time
+    args: {player: C, zone: net}
+    read: "zone_fraction:net"
+  - subtype: no_zone
+    match_id: synthetic-02
+    question: "¿Cuántos minutos estuvo B en esa parte de la cancha?"
+    slot: zone
+    reply: "En el fondo"
+    tool: zone_time
+    args: {player: B, zone: back}
+    read: "zone_seconds:back"
+  - subtype: no_zone
+    match_id: synthetic-03
+    question: "¿Cuánto tiempo pasó A ahí en el primer set?"
+    slot: zone
+    reply: "En la mitad de la cancha, la zona de transición"
+    tool: zone_time
+    args: {player: A, zone: middle, window: {segment: set_1}}
+    read: "zone_seconds:middle"
+  # speed without mean or max
+  - subtype: no_stat
+    match_id: synthetic-01
+    question: "¿Qué velocidad tuvo D?"
+    slot: stat
+    reply: "La máxima"
+    tool: speed_stats
+    args: {player: D, stat: max}
+    read: max_speed
+  - subtype: no_stat
+    match_id: synthetic-02
+    question: "¿Qué tan rápido se movió A en el set 1?"
+    slot: stat
+    reply: "La media"
+    tool: speed_stats
+    args: {player: A, stat: mean, window: {segment: set_1}}
+    read: mean_speed
+  - subtype: no_stat
+    match_id: synthetic-03
+    question: "¿A qué velocidad anduvo C en el segundo set?"
+    slot: stat
+    reply: "La máxima"
+    tool: speed_stats
+    args: {player: C, stat: max, window: {segment: set_2}}
+    read: max_speed
+  # player named by a trait the data does not have
+  - subtype: relative_reference
+    match_id: synthetic-01
+    question: "¿Cuánto corrió el de la derecha?"
+    slot: player
+    reply: "C"
+    tool: distance_covered
+    args: {player: C}
+    read: distance
+  - subtype: relative_reference
+    match_id: synthetic-02
+    question: "¿Qué porcentaje del partido estuvo el zurdo en la red?"
+    slot: player
+    reply: "B"
+    tool: zone_time
+    args: {player: B, zone: net}
+    read: "zone_fraction:net"
+  - subtype: relative_reference
+    match_id: synthetic-03
+    question: "¿Cuál fue la velocidad media del más alto?"
+    slot: player
+    reply: "A"
+    tool: speed_stats
+    args: {player: A, stat: mean}
+    read: mean_speed
+  # segment that does not exist in match.json
+  - subtype: unknown_segment
+    match_id: synthetic-01
+    question: "¿Cuánto corrió B en el tie-break?"
+    slot: window
+    reply: "Quise decir el set 2"
+    tool: distance_covered
+    args: {player: B, window: {segment: set_2}}
+    read: distance
+  - subtype: unknown_segment
+    match_id: synthetic-03
+    question: "¿Qué porcentaje del tercer set estuvo C en la red?"
+    slot: window
+    reply: "Perdón, el segundo set"
+    tool: zone_time
+    args: {player: C, zone: net, window: {segment: set_2}}
+    read: "zone_fraction:net"
+  - subtype: unknown_segment
+    match_id: synthetic-01
+    question: "¿Cuál fue la velocidad máxima de A en el súper tie-break?"
+    slot: window
+    reply: "En el primer set"
+    tool: speed_stats
+    args: {player: A, stat: max, window: {segment: set_1}}
+    read: max_speed

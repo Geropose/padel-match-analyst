@@ -8,9 +8,13 @@ que tiene que cumplir.
 
 1. **Las respuestas esperadas se calculan, nunca se tipean.** Una
    especificación de pregunta indica la métrica, el jugador, la ventana y el
-   partido; `evals/build_questions.py` llama a las funciones de
-   `padel_analyst.metrics` y escribe el valor. El CI reconstruye el archivo y
-   falla si difiere del commiteado.
+   partido; `evals/build_questions.py` llama a las herramientas de
+   `padel_analyst.tools` (que envuelven `padel_analyst.metrics`) con esos
+   argumentos y escribe el valor. Así `expected_tool` queda validado por la
+   misma llamada que produce la respuesta. El builder además rechaza rankings
+   empatados dentro de la tolerancia y confirma contra los datos cada
+   abstención por cobertura. El CI reconstruye el archivo y falla si difiere
+   del commiteado.
 2. **Las funciones de métricas se verifican independientemente del eval.**
    Sus tests comparan contra valores que el generador sintético garantiza por
    construcción (por ejemplo, A está ubicado en la red exactamente 480 de
@@ -110,16 +114,20 @@ escrita en el campo `split`, así que nunca cambia en silencio.
 `evals/build_questions.py` → `evals/questions.jsonl` (commiteado, verificado en CI).
 
 ```json
-{"id": "q-quant-007", "group": "quantitative", "subtype": "zone_fraction",
- "split": "dev", "match_id": "synthetic-02",
+{"id": "q-quant-004", "group": "quantitative", "subtype": "zone_fraction",
+ "split": "test", "match_id": "synthetic-02",
  "question": "¿Qué porcentaje del segundo set estuvo B en la red?",
- "expected": {"action": "answer", "value": 0.4213, "unit": "fraction",
-              "tolerance": {"abs": 0.01}},
+ "expected": {"action": "answer", "value": 0.2833, "unit": "fraction", "tolerance": 0.01},
  "expected_tool": {"name": "zone_time",
                    "args": {"player": "B", "zone": "net", "window": {"segment": "set_2"}}},
- "provenance": "metrics.zone_fraction(synthetic-02, B, set_2, net)",
+ "provenance": "tools.zone_time(synthetic-02, {...}) -> zone_fraction:net",
  "eval_set_version": 1}
 ```
+
+`tolerance` es absoluta, en la unidad de `unit` (§6). Una no contestable guarda
+`{"action": "abstain", "reason": ...}`; una ambigua guarda
+`{"action": "clarify", "slot": ..., "reply": ..., "after": {respuesta esperada}}`.
+El esquema está en `evals/questions.py`.
 
 ## 6. Tolerancias
 
@@ -145,7 +153,7 @@ class System(Protocol):
     def resume(self, thread_id: str, reply: str) -> Turn: ...
 
 class Turn(BaseModel):
-    action: Literal["answer", "abstain", "clarify", "pending_review"]
+    action: Literal["answer", "abstain", "clarify", "pending_review", "error"]
     text: str                       # salida cruda que ve el usuario
     value: float | str | None       # estructurado, nunca extraído del texto
     unit: str | None
@@ -154,8 +162,18 @@ class Turn(BaseModel):
     evidence: list[Evidence]
     tool_calls: list[ToolCall]
     usage: Usage                    # tokens de entrada/salida por llamada al modelo
-    latency_s: float
+    latency_s: float                # la mide el harness, no el sistema
+    draft_verified: bool | None     # solo el agente: el primer borrador pasó verify
+    error: str | None               # excepción o salida inválida del modelo
 ```
+
+`error` cubre un sistema que falla (excepción, salida del modelo que no es el
+JSON pedido, cuota agotada): se puntúa como incorrecta en todas las métricas y
+se cuenta aparte, en lugar de cortar la corrida. Las respuestas numéricas se
+comparan después de convertir la unidad (`min` → `s`, `%` → `fraction`,
+`km/h` → `m/s`); una unidad desconocida es incorrecta. Una llamada a
+herramienta coincide con `expected_tool` si las ventanas resuelven al mismo
+rango de tiempo (`{segment: set_2}` = `{start_s: 600, end_s: 1200}`).
 
 `run_eval.py` escribe, por corrida, en `evals/runs/<run_id>/`:
 `raw.jsonl` (los Turn tal cual), `scored.jsonl` (respuesta normalizada,

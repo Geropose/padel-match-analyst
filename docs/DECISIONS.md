@@ -270,3 +270,17 @@ de nuevo a partir de la documentación de Ultralytics.
 Nativo en Hugging Face Spaces, tiene un componente de chat y botones simples
 para aprobar / editar / rechazar. **Descartado:** Streamlit (su modelo de
 re-ejecución complica manejar el estado al reanudar después de un interrupt).
+
+## D-23 · Redacción de las 60 preguntas: aprobada provisoriamente — **Aceptada** (2026-12-03)
+
+**Contexto.** El dueño del repo tiene que validar que las preguntas suenen a
+cómo pregunta un jugador (PLAN, fase 2). Decidió no frenar el proyecto por eso.
+**Decisión.** Se usan las 60 preguntas de `evals/question_specs.yaml` tal como
+están (`eval_set_version: 1`) para iterar sobre dev. La revisión de redacción
+y clasificación (sobre todo las ambiguas: "el de la derecha", "el zurdo") se
+hace **antes de la primera corrida sobre test**. Si cambia algo después de esa
+corrida, sube `eval_set_version` y los resultados anteriores dejan de ser
+comparables (EVAL-PLAN §1).
+**Riesgo aceptado.** Un cambio de redacción antes de test mueve resultados de
+dev ya reportados; por eso los números de dev de la fase 2 se citan con el
+hash del eval set.

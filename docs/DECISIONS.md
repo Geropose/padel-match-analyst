@@ -285,6 +285,11 @@ comparables (EVAL-PLAN §1).
 dev ya reportados; por eso los números de dev de la fase 2 se citan con el
 hash del eval set.
 
+**Actualización (2026-12-03, fase 3).** El dueño del repo decidió correr test
+con `eval_set_version: 1` sin la revisión previa de redacción. Si la revisión
+cambia preguntas, sube a la versión 2 y test se corre de nuevo; los números de
+v1 quedan citados con su versión y hash, no comparables con v2.
+
 ## D-24 · Salida estructurada nativa y modelo guionado propio — **Propuesta** (fase 3)
 
 **Decisión.** `interpret` y `draft_recommendation` piden el objeto con
@@ -320,8 +325,3 @@ del estado del agente (`checkpoint_serde()`, `allowed_msgpack_modules`):
 LangGraph 1.2 avisa que deserializar tipos no registrados se va a bloquear, y
 un checkpoint no debería poder instanciar clases arbitrarias. Los tests del
 grafo corren con `LANGGRAPH_STRICT_MSGPACK=true`.
-
-**Actualización (2026-12-03, fase 3).** El dueño del repo decidió correr test
-con `eval_set_version: 1` sin la revisión previa de redacción. Si la revisión
-cambia preguntas, sube a la versión 2 y test se corre de nuevo; los números de
-v1 quedan citados con su versión y hash, no comparables con v2.

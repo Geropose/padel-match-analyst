@@ -2,10 +2,11 @@
 
     agent -> tools -> metrics -> schema, court
     ingest -> schema, court        (nothing in the core imports ingest)
+    evals -> agent, tools, metrics
 
-Checked statically with ``ast`` on every module under ``src/padel_analyst``,
-so a forbidden import fails CI even if no test executes that code path. A new
-module must be added to ``ALLOWED`` on purpose.
+Checked statically with ``ast`` on every module under ``src/padel_analyst``
+and ``evals/``, so a forbidden import fails CI even if no test executes that
+code path. A new module must be added to ``ALLOWED`` on purpose.
 """
 
 import ast
@@ -14,7 +15,9 @@ from pathlib import Path
 import pytest
 
 PACKAGE = "padel_analyst"
-SRC = Path(__file__).resolve().parents[1] / "src" / PACKAGE
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src" / PACKAGE
+EVALS = ROOT / "evals"
 
 # Layer of a module -> layers it may import from (its own layer is always allowed).
 ALLOWED: dict[str, set[str]] = {
@@ -25,16 +28,24 @@ ALLOWED: dict[str, set[str]] = {
     "tools": {"metrics", "schema", "court"},
     "agent": {"tools", "schema", "court"},  # metrics only through tools
     "ingest": {"schema", "court"},
+    "evals": {"agent", "tools", "metrics", "schema", "court"},  # never ingest
 }
 
-# Third-party packages that only the agent layer may import.
-LLM_PACKAGES = {"langchain", "langchain_core", "langgraph", "langfuse", "google", "ollama"}
+# Third-party packages that only the agent layer may import (plus any langchain_*).
+LLM_PACKAGES = {"langgraph", "langfuse", "google", "ollama", "openai", "anthropic"}
 # Heavy optional packages (video extra): only inside functions of ingest/detect.py.
 VIDEO_PACKAGES = {"ultralytics", "cv2", "torch"}
 
 
+def _is_llm_package(root: str) -> bool:
+    return root in LLM_PACKAGES or root.startswith("langchain")
+
+
 def _layer(path: Path) -> str:
-    """``court`` for court.py, ``ingest`` for ingest/assign.py, ``""`` for __init__.py."""
+    """``court`` for court.py, ``ingest`` for ingest/assign.py, ``evals`` for evals/*.py,
+    ``""`` for the package's __init__.py."""
+    if path.is_relative_to(EVALS):
+        return "evals"
     parts = path.relative_to(SRC).with_suffix("").parts
     return "" if parts == ("__init__",) else parts[0]
 
@@ -56,15 +67,19 @@ def _imports(tree: ast.Module) -> list[tuple[str, bool]]:
     return found
 
 
-MODULES = sorted(p for p in SRC.rglob("*.py"))
+MODULES = sorted([*SRC.rglob("*.py"), *EVALS.glob("*.py")])
+
+
+def _module_id(path: Path) -> str:
+    return str(path.relative_to(ROOT / "src" if path.is_relative_to(SRC) else ROOT))
 
 
 def test_every_module_has_a_layer() -> None:
-    unknown = {str(p.relative_to(SRC)) for p in MODULES if _layer(p) not in {*ALLOWED, ""}}
+    unknown = {_module_id(p) for p in MODULES if _layer(p) not in {*ALLOWED, ""}}
     assert not unknown, f"add these to ALLOWED in tests/test_layers.py: {sorted(unknown)}"
 
 
-@pytest.mark.parametrize("path", MODULES, ids=lambda p: str(p.relative_to(SRC)))
+@pytest.mark.parametrize("path", MODULES, ids=_module_id)
 def test_imports_respect_the_layers(path: Path) -> None:
     layer = _layer(path)
     tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -74,7 +89,7 @@ def test_imports_respect_the_layers(path: Path) -> None:
             target = name.split(".")[1] if "." in name else ""
             if layer and target and target != layer:
                 assert target in ALLOWED[layer], f"{layer} must not import {target} ({name})"
-        elif root in LLM_PACKAGES:
+        elif _is_llm_package(root):
             assert layer == "agent", f"{layer} must not import LLM package {name}"
         elif root in VIDEO_PACKAGES:
             assert path == SRC / "ingest" / "detect.py", f"{name} only in ingest/detect.py"
@@ -88,3 +103,5 @@ def test_the_rule_catches_violations() -> None:
     nested = ast.parse("def f():\n    from ultralytics import YOLO\n")
     assert _imports(nested) == [("ultralytics", False)]
     assert "ingest" not in ALLOWED["metrics"] | ALLOWED["tools"] | ALLOWED["agent"]
+    assert "ingest" not in ALLOWED["evals"]
+    assert _is_llm_package("langchain_ollama") and not _is_llm_package("pandas")

@@ -24,6 +24,13 @@ dev = [
     "pytest-cov>=6",
     "ruff>=0.8",
 ]
+# LLM layer (docs/DECISIONS.md D-03). All MIT. Provider packages are imported
+# lazily; tests use langchain-core's scripted fake model, no network.
+agent = [
+    "langchain-core>=1.9,<2",
+    "langchain-ollama>=1.2,<2",
+    "langchain-google-genai>=4.5,<5",
+]
 # Offline ingestion from video. Never installed in CI: ultralytics is
 # AGPL-3.0 (see docs/DECISIONS.md D-01) and pulls in PyTorch.
 video = [

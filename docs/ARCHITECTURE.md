@@ -131,12 +131,25 @@ Todas reciben `(events, player, start_s, end_s)` con ventana
 
 | métrica | definición | unidad |
 |---|---|---|
+Dos definiciones compartidas (D-22):
+
+- **Tramo continuo (run)**: secuencia máxima de muestras visibles unidas por
+  pasos plausibles. Un paso que implica más de 8 m/s es un cambio de ID del
+  tracker: corta el tramo, se descarta y se cuenta. Un hueco también lo corta.
+- **Suavizado**: distancia y velocidad usan posiciones suavizadas con una
+  media móvil centrada de 0,5 s (5 muestras) dentro de cada tramo continuo,
+  para que el temblor de la detección no sume metros fantasma. Zonas y
+  separación usan posiciones crudas.
+
+| métrica | definición | unidad |
+|---|---|---|
 | cobertura | muestras visibles / muestras en la ventana | fracción |
-| distancia | Σ ‖p(k+1) − p(k)‖ sobre pares consecutivos en los que ambos son visibles y la velocidad del paso ≤ 8 m/s (los saltos mayores son cambios de ID del tracker: se descartan y se cuentan) | m |
+| distancia | Σ ‖p(k+1) − p(k)‖ sobre las posiciones suavizadas, dentro de cada tramo continuo | m |
+| tiempo observado | pasos dentro de tramos continuos × dt | s |
 | tiempo en zona | muestras visibles en la zona × dt | s |
 | fracción en zona | tiempo en zona / tiempo visible (no el largo de la ventana, para que los huecos no cuenten como "fondo") | fracción |
-| velocidad media | media de la media móvil centrada de 1 s de la velocidad por paso | m/s |
-| velocidad máxima | máximo de esa misma media móvil de 1 s (un máximo crudo es un solo cuadro ruidoso) | m/s |
+| velocidad media | distancia / tiempo observado | m/s |
+| velocidad máxima | máximo de la media móvil de 1 s de la velocidad por paso suavizada (un máximo crudo es un solo cuadro ruidoso) | m/s |
 | separación entre compañeros | distancia media entre los dos jugadores de un equipo, en las muestras donde ambos son visibles | m |
 
 Los huecos nunca se interpolan: una métrica sobre un hueco sería un número

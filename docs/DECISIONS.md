@@ -238,6 +238,28 @@ repo prefiere no depender de ellos).
 
 Si no se consigue video, se aplica el recorte 2 de SCOPE.md.
 
+## D-22 · Suavizado de 0,5 s y tramos continuos para distancia y velocidad — **Propuesta** (fase 1)
+
+**Contexto.** Sumar la distancia cruda entre muestras convierte el temblor de
+la detección en metros: un jugador quieto con 5 cm de ruido "recorre"
+~0,7 m/s. Hace falta suavizar, pero sin inventar recorrido ni borrar
+movimiento real.
+**Decisión.** Media móvil centrada de 0,5 s (5 muestras) sobre x e y, aplicada
+por separado dentro de cada tramo continuo (sin cruzar huecos ni saltos de
+ID). Zonas y separación usan posiciones crudas: el temblor cerca de un límite
+se compensa en el tiempo y no acumula.
+**Medido (2026-12-03).** En los partidos sintéticos limpios la distancia es
+exacta (el generador separa los movimientos con quietudes de ≥ 5 muestras, y
+una media móvil preserva el recorrido de un camino monótono entre
+quietudes). En `synthetic-02`, con ruido gaussiano de 5 cm, la distancia
+queda entre +2,7 % y +4,2 % por encima de la real; además, el ruido sobre un
+desplazamiento a 5 m/s produjo 2 descartes falsos de "salto" en 30 min. Ambos
+efectos van a Limitaciones; el test fija el sesgo por debajo de +5 % como
+protección ante regresiones.
+**Descartadas.** Distancia cruda (sesgo de decenas de %); filtro Butterworth
+(mejor respuesta en frecuencia, pero más difícil de explicar y de verificar
+contra una verdad exacta); interpolar huecos (inventa recorrido, D-10).
+
 ## D-20 · Sin código de PeopleFlow-Analytics — **Aceptada**
 
 Trabajo grupal, cuatro autores, "all rights reserved". El tracking se escribe

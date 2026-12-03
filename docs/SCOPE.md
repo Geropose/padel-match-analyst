@@ -1,7 +1,6 @@
 # Alcance
 
-Estado: **aprobado en la fase 0** (2026-12-03), salvo D-19 (fuente del video
-real), que sigue abierta. Ver [DECISIONS.md](DECISIONS.md).
+Estado: **aprobado en la fase 0** (2026-12-03). Ver [DECISIONS.md](DECISIONS.md).
 
 ## Problema
 

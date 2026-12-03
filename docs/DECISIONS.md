@@ -6,9 +6,7 @@ alternativas descartadas y por qué. Estado: **Aceptada**, **Propuesta**
 
 ## Decisiones abiertas
 
-| id | pregunta | propuesta |
-|---|---|---|
-| D-19 | De dónde sale el video real para la ingesta | ver D-19 |
+Ninguna al cierre de la fase 0.
 
 ---
 
@@ -189,7 +187,32 @@ documentada de los interrupts). `human_review` solo interrumpe;
 `save_recommendation` es otro nodo y hace un upsert con clave `thread_id`, así
 que una re-ejecución no puede guardar dos veces.
 
-## D-19 · Fuente del video real — **Abierta**
+## D-19 · Fuente del video real — **Aceptada** (2026-12-03): opción 2
+
+**Decisión.** Un video de YouTube con licencia Creative Commons (CC BY), con
+cámara fija detrás del fondo. El dueño del repo no está jugando ahora, así que
+la grabación propia queda descartada por el momento. Antes de usarlo se
+verifica la licencia en la descripción del video y se registra la URL, el
+autor y la licencia en `data/raw/SOURCE.md` (ignorado por git, igual que el
+video). El repo publica solo eventos anonimizados y, si la licencia CC BY lo
+requiere, la atribución al autor del video.
+
+**Candidato** (verificado el 2026-12-03): `youtube.com/watch?v=ICyRc9YmUtg`,
+canal "Padel a Full", licencia "atribución de Creative Commons (permite
+reutilización)", 1080p, 41 min, cámara fija detrás del fondo. Reserva:
+`JRSIIy3idJ8` (mismo canal, misma licencia y mismo tipo de cámara).
+Descartados de la misma búsqueda: partidos de menores (privacidad) y uno
+filmado con gran angular desde el costado (sin homografía estable).
+
+**Consecuencias técnicas.** La cámara está baja (~2 m), así que las esquinas
+del lado cercano quedan fuera del cuadro. La homografía no necesita esquinas:
+sirve cualquier conjunto de 4 puntos de posición conocida y sin tres
+alineados. Se usan los cruces de las líneas de saque con las laterales
+(x = 0 y 10; y = 3,05 y 16,95). Con la cámara baja, los jugadores del lado
+lejano se ven chicos y a veces tapados por los cercanos: la precisión será
+peor en esa mitad y se documenta en Limitaciones.
+
+### Contexto original
 
 La fase 1 se puede testear completa sin video. Para que la historia de la
 ingesta sea real hace falta un partido filmado con cámara fija (detrás del

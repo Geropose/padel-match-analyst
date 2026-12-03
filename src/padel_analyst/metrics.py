@@ -23,10 +23,9 @@ import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 
-from padel_analyst.court import ZONES, Zone, zones_of
+from padel_analyst.court import MAX_PLAUSIBLE_SPEED_MPS, ZONES, Zone, zones_of
 from padel_analyst.schema import PLAYERS, Match, Player
 
-MAX_PLAUSIBLE_SPEED_MPS = 8.0
 SMOOTHING_WINDOW_S = 0.5
 SPEED_WINDOW_S = 1.0
 # Window comparisons tolerate this much floating-point error, in seconds.

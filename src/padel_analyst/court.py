@@ -31,6 +31,9 @@ OUT_OF_COURT_MARGIN_M = 3.0
 # 6.9499999999999993 in binary floating point, and a point drawn on the service
 # line must still count as on it.
 BOUNDARY_EPS_M = 1e-9
+# Faster than any player over a 10 m half (elite sprints peak around 7 m/s).
+# A step implying more is a tracker ID switch, not movement (docs/DECISIONS.md D-12).
+MAX_PLAUSIBLE_SPEED_MPS = 8.0
 
 
 class Zone(StrEnum):

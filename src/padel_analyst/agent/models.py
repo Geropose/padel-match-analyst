@@ -17,6 +17,7 @@ langchain-ollama 1.2.0 and langchain-google-genai 4.5.4 on 2026-12-03.
 
 import os
 from dataclasses import dataclass
+from typing import Any
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
@@ -85,6 +86,13 @@ def get_chat_model(spec: ModelSpec, json_output: bool = False) -> BaseChatModel:
     raise ModelConfigError(f"unknown provider {spec.provider!r}")
 
 
+def _messages(system: str, turns: list[tuple[str, str]]) -> list[BaseMessage]:
+    messages: list[BaseMessage] = [SystemMessage(content=system)]
+    for role, text in turns:
+        messages.append(HumanMessage(content=text) if role == "user" else AIMessage(content=text))
+    return messages
+
+
 @dataclass(frozen=True)
 class ChatReply:
     """Text of one model reply and its token usage (0 when the provider reports none)."""
@@ -100,13 +108,45 @@ def chat(model: BaseChatModel, system: str, turns: list[tuple[str, str]]) -> Cha
     Keeps LangChain message types inside this package, so callers (evals,
     baselines) never import an LLM library.
     """
-    messages: list[BaseMessage] = [SystemMessage(content=system)]
-    for role, text in turns:
-        messages.append(HumanMessage(content=text) if role == "user" else AIMessage(content=text))
-    reply = model.invoke(messages)
+    reply = model.invoke(_messages(system, turns))
     usage = getattr(reply, "usage_metadata", None) or {}
     return ChatReply(
         text=reply.text,  # joins text parts; Gemini 3 replies with a list of parts
+        input_tokens=int(usage.get("input_tokens", 0)),
+        output_tokens=int(usage.get("output_tokens", 0)),
+    )
+
+
+@dataclass(frozen=True)
+class StructuredReply:
+    """A parsed object (or ``None`` with ``error``) and the token usage of the call."""
+
+    parsed: Any
+    error: str | None
+    input_tokens: int
+    output_tokens: int
+
+
+def structured(
+    model: BaseChatModel, schema: type, system: str, turns: list[tuple[str, str]]
+) -> StructuredReply:
+    """Ask for a ``schema`` instance with the provider's JSON-schema structured output.
+
+    Uses ``with_structured_output(schema, include_raw=True)`` (``json_schema``
+    is the default method for both providers), so a reply that does not parse
+    comes back as ``error`` instead of an exception, with its usage still read.
+    """
+    runnable = model.with_structured_output(schema, include_raw=True)
+    result = runnable.invoke(_messages(system, turns))
+    raw = result.get("raw")
+    usage = getattr(raw, "usage_metadata", None) or {}
+    error = result.get("parsing_error")
+    parsed = result.get("parsed")
+    if parsed is None and error is None:
+        error = "no structured output"
+    return StructuredReply(
+        parsed=parsed if error is None else None,
+        error=None if error is None else str(error),
         input_tokens=int(usage.get("input_tokens", 0)),
         output_tokens=int(usage.get("output_tokens", 0)),
     )

@@ -2,6 +2,7 @@
 
     python -m evals.run_eval --system always_abstain --split dev
     python -m evals.run_eval --system llm_no_tools --split dev --provider ollama
+    python -m evals.run_eval --system agent --split dev
 
 Writes ``raw.jsonl`` (every turn as returned), ``scored.jsonl`` (verdicts per
 question) and ``summary.json`` (metrics with 95 % Wilson intervals, plus git
@@ -29,7 +30,7 @@ from evals.questions import EVALS_DIR, QUESTIONS_PATH, eval_set_hash, load_quest
 from evals.scoring import Scored, score, summarize
 
 RUNS_DIR = EVALS_DIR / "runs"
-SYSTEMS = ("always_abstain", "llm_no_tools")
+SYSTEMS = ("always_abstain", "llm_no_tools", "agent")
 
 
 def git_sha() -> str:
@@ -58,6 +59,12 @@ def make_system(name: str, provider: str | None, model: str | None) -> System:
 
         spec = model_spec(provider, model)
         return LlmNoTools(get_chat_model(spec, json_output=True), spec.label)
+    if name == "agent":
+        from evals.agent_system import AgentSystem
+        from padel_analyst.agent.models import get_chat_model, model_spec
+
+        spec = model_spec(provider, model)
+        return AgentSystem(get_chat_model(spec), spec.label)
     raise ValueError(f"unknown system {name!r}; choose one of {SYSTEMS}")
 
 

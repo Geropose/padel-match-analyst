@@ -284,3 +284,39 @@ comparables (EVAL-PLAN §1).
 **Riesgo aceptado.** Un cambio de redacción antes de test mueve resultados de
 dev ya reportados; por eso los números de dev de la fase 2 se citan con el
 hash del eval set.
+
+## D-24 · Salida estructurada nativa y modelo guionado propio — **Propuesta** (fase 3)
+
+**Decisión.** `interpret` y `draft_recommendation` piden el objeto con
+`with_structured_output(schema, include_raw=True)` (método `json_schema`, el
+default de `langchain-ollama` 1.2 y `langchain-google-genai` 4.5): Ollama
+restringe la decodificación al esquema, así que un modelo de 9B no puede
+devolver un JSON con otra forma. Un error de parseo vuelve como
+`parsing_error` y el grafo se abstiene (`unresolved_ambiguity`), sin
+excepción. Para tests, `agent/fake.py` implementa un modelo guionado que
+responde en orden y soporta tanto `invoke` como `with_structured_output`.
+**Descartadas.** Pedir JSON en el prompt y parsearlo a mano (lo que hace la
+línea de base: más simple, pero sin decodificación restringida);
+`GenericFakeChatModel` de LangChain (no implementa salida estructurada).
+
+## D-25 · Recomendación: el LLM elige el foco dentro del catálogo; el humano decide — **Propuesta** (fase 3)
+
+**Decisión.** Con el perfil del jugador (zonas, distancia, velocidad media y
+máxima, separación con su compañero) y el catálogo completo de
+`data/drills.yaml`, el LLM devuelve `{focus, drill_ids, text}`. El código
+valida que los ejercicios existan y sean de ese foco; si no, se abstiene. La
+recomendación nunca se guarda sin aprobación humana (`human_review`).
+**Por qué no una regla fija.** Umbrales del estilo "menos de 20 % en la red →
+net_time" serían números mágicos sin respaldo; el juicio táctico es justo lo
+que el paso de revisión humana existe para controlar. La calidad del consejo
+no tiene verdad calculada (EVAL-PLAN §11).
+
+## D-26 · El grafo se usa a través de `AgentRunner`; checkpoints con lista blanca — **Aceptada** (fase 3)
+
+`agent/runner.py` envuelve el grafo compilado (`start`, `resume` → estado +
+payload del interrupt), así evals, una CLI o la demo no importan LangGraph
+(regla de capas). El serializador del checkpointer solo reconstruye los tipos
+del estado del agente (`checkpoint_serde()`, `allowed_msgpack_modules`):
+LangGraph 1.2 avisa que deserializar tipos no registrados se va a bloquear, y
+un checkpoint no debería poder instanciar clases arbitrarias. Los tests del
+grafo corren con `LANGGRAPH_STRICT_MSGPACK=true`.

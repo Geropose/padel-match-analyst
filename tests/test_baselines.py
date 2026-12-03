@@ -126,3 +126,24 @@ def test_make_system_builds_llm_baseline_without_calling_it() -> None:
 
 def test_git_sha_is_reported() -> None:
     assert run_eval.git_sha()
+
+
+def test_rescore_rebuilds_scores_from_raw_turns(tmp_path: Path) -> None:
+    assert run_eval.main(["--system", "always_abstain", "--out", str(tmp_path)]) == 0
+    (run_dir,) = tmp_path.iterdir()
+    (run_dir / "scored.jsonl").write_text("", encoding="utf-8")  # stale scores
+    assert run_eval.main(["--rescore", str(run_dir)]) == 0
+    assert len((run_dir / "scored.jsonl").read_text(encoding="utf-8").splitlines()) == 30
+    summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
+    assert summary["run"]["system"] == "always_abstain" and "rescored" in summary["run"]
+    assert summary["secondary"]["unsupported_values"] == {
+        "k": 0,
+        "n": 30,
+        "rate": 0.0,
+        "ci95": summary["secondary"]["unsupported_values"]["ci95"],
+    }
+
+
+def test_system_or_rescore_is_required() -> None:
+    with pytest.raises(SystemExit):
+        run_eval.main([])

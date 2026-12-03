@@ -7,6 +7,11 @@ Writes ``raw.jsonl`` (every turn as returned), ``scored.jsonl`` (verdicts per
 question) and ``summary.json`` (metrics with 95 % Wilson intervals, plus git
 sha, model, split, date and the eval set hash). Iterate on dev; the test split
 runs once per reported version and needs ``--confirm-test``.
+
+    python -m evals.run_eval --rescore evals/runs/<run_id>
+
+re-scores a saved run from its ``raw.jsonl`` with the current scoring code,
+without calling the system again (scoring changes never need a new LLM run).
 """
 
 import argparse
@@ -19,7 +24,7 @@ from typing import Any
 
 from evals.baselines import AlwaysAbstain, LlmNoTools
 from evals.build_questions import default_context
-from evals.harness import Interaction, System, run_question
+from evals.harness import Interaction, System, Turn, run_question
 from evals.questions import EVALS_DIR, QUESTIONS_PATH, eval_set_hash, load_questions
 from evals.scoring import Scored, score, summarize
 
@@ -91,6 +96,30 @@ def write_run(
     )
 
 
+def rescore(run_dir: Path) -> dict[str, Any]:
+    """Re-score ``run_dir`` in place from its raw turns; returns the new summary.
+
+    Run metadata is kept; ``rescored`` records when and with which code.
+    """
+    old = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
+    questions = {q.id: q for q in load_questions(QUESTIONS_PATH)}
+    interactions = []
+    for line in (run_dir / "raw.jsonl").read_text(encoding="utf-8").splitlines():
+        record = json.loads(line)
+        turns = [Turn.model_validate(t) for t in record["turns"]]
+        interactions.append(Interaction(questions[record["id"]], turns))
+    scored = [score(x, default_context()) for x in interactions]
+    run_meta = old["run"] | {
+        "rescored": {
+            "utc": datetime.now(UTC).isoformat(timespec="seconds"),
+            "git_sha": git_sha(),
+        }
+    }
+    summary = {"run": run_meta, **summarize(scored, run_meta["model"])}
+    write_run(run_dir, interactions, scored, summary)
+    return summary
+
+
 def format_summary(summary: dict[str, Any]) -> str:
     """Headline and secondary rates as ``k/n  rate  [ci]`` lines."""
     lines = [f"run {summary['run']['run_id']}  ({summary['questions']} questions)"]
@@ -111,7 +140,8 @@ def format_summary(summary: dict[str, Any]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--system", required=True, choices=SYSTEMS)
+    parser.add_argument("--system", choices=SYSTEMS)
+    parser.add_argument("--rescore", type=Path, help="re-score a saved run directory")
     parser.add_argument("--split", default="dev", choices=("dev", "test", "all"))
     parser.add_argument("--provider", help="ollama or gemini (default: PADEL_LLM_PROVIDER)")
     parser.add_argument("--model", help="model id (default: PADEL_LLM_MODEL)")
@@ -119,6 +149,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--confirm-test", action="store_true", help="required for test/all")
     parser.add_argument("--out", type=Path, default=RUNS_DIR)
     args = parser.parse_args(argv)
+    if args.rescore:
+        print(format_summary(rescore(args.rescore)))
+        return 0
+    if args.system is None:
+        parser.error("--system is required (or --rescore)")
     if args.split != "dev" and not args.confirm_test:
         parser.error("the test split runs once per reported version: pass --confirm-test")
 

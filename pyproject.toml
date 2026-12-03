@@ -27,6 +27,7 @@ dev = [
 # LLM layer (docs/DECISIONS.md D-03). All MIT. Provider packages are imported
 # lazily; tests use langchain-core's scripted fake model, no network.
 agent = [
+    "langgraph>=1.2,<2",
     "langchain-core>=1.9,<2",
     "langchain-ollama>=1.2,<2",
     "langchain-google-genai>=4.5,<5",

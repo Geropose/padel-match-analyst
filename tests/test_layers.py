@@ -26,9 +26,10 @@ ALLOWED: dict[str, set[str]] = {
     "synthetic": {"schema", "court"},  # test-data generator, a peer of metrics
     "metrics": {"schema", "court"},
     "tools": {"metrics", "schema", "court"},
-    "agent": {"tools", "schema", "court"},  # metrics only through tools
+    "store": set(),  # recommendations in SQLite, standard library only
+    "agent": {"tools", "schema", "court", "store"},  # metrics only through tools
     "ingest": {"schema", "court"},
-    "evals": {"agent", "tools", "metrics", "schema", "court"},  # never ingest
+    "evals": {"agent", "tools", "metrics", "schema", "court", "store"},  # never ingest
 }
 
 # Third-party packages that only the agent layer may import (plus any langchain_*).

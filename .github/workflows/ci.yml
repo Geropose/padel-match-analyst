@@ -29,3 +29,8 @@ jobs:
 
       - name: Test
         run: pytest --cov --cov-report=term
+
+      - name: Synthetic data is up to date
+        run: |
+          python scripts/make_synthetic.py
+          git diff --exit-code -- data/matches

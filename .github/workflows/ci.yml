@@ -39,3 +39,8 @@ jobs:
         run: |
           python -m evals.build_questions
           git diff --exit-code -- evals/questions.jsonl
+
+      - name: RESULTS.md matches the cited runs
+        run: |
+          python -m evals.report
+          git diff --exit-code -- RESULTS.md

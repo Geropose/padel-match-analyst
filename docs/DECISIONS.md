@@ -1,0 +1,227 @@
+# Registro de decisiones
+
+Una entrada por cada decisión no obvia. Formato: contexto → decisión →
+alternativas descartadas y por qué. Estado: **Aceptada**, **Propuesta**
+(vale salvo objeción del dueño del repo) o **Abierta** (requiere su decisión).
+
+## Decisiones abiertas
+
+| id | pregunta | propuesta |
+|---|---|---|
+| D-19 | De dónde sale el video real para la ingesta | ver D-19 |
+
+---
+
+## D-01 · Licencia: AGPL-3.0 — **Aceptada** (2026-12-03)
+
+**Contexto.** `ultralytics` es AGPL-3.0 (metadatos de PyPI y
+ultralytics.com/license, verificado el 2026-12-03). Su página de licencias
+dice que el uso gratuito corresponde a proyectos que publican todo el código
+bajo AGPL-3.0. Los otros repos del portfolio son MIT.
+
+**Decisión.** Todo el repositorio es AGPL-3.0. El proyecto va a ser público de
+todos modos, no cuesta nada y elimina cualquier discusión sobre si importar
+`ultralytics` vuelve al repo una obra derivada. Lo único que se pierde es que
+un tercero no puede reutilizar el código en un producto cerrado, lo que en un
+portfolio no importa.
+
+**Descartadas.**
+- *MIT, con `ultralytics` como extra opcional.* Común en la práctica, pero
+  si un import crea una obra combinada bajo AGPL es justo el tipo de pregunta
+  que no conviene contestar por suposición.
+- *Núcleo MIT + carpeta `ingest/` AGPL.* Más limpio que lo anterior, pero dos
+  licencias en un repo chico confunden al lector.
+- *Cambiar el detector por uno Apache/MIT* (por ejemplo, RT-DETR con
+  `transformers`). Mantiene MIT, pero el brief pide YOLO + ByteTrack y la
+  integración de tracking de Ultralytics es lo que permite escribir el tracking
+  en pocas líneas.
+
+## D-02 · LangGraph para el agente — **Aceptada**
+
+**Por qué.** El hueco del portfolio es un agente con estado explícito, aristas
+condicionales, interrupts y checkpointer. LangGraph 1.2 trae `interrupt()`,
+`Command(resume=…)` y checkpointers intercambiables como piezas de primera clase.
+**Descartadas.** smolagents (ya está en `multi-provider-agent`; bucle de
+agente de código, sin grafo); una máquina de estados escrita a mano (muestra la
+idea pero no una herramienta que piden los avisos); grafos de PydanticAI
+(ecosistema más chico, humano en el loop más débil).
+
+## D-03 · Proveedores de modelo — **Aceptada** (2026-12-03)
+
+**Decisión.** Alojado: un modelo Flash de Gemini en el tier gratuito, con
+`langchain-google-genai` (entrada y salida gratis en los modelos Flash según la
+página de precios, verificado el 2026-12-03; con topes diarios de pedidos).
+Local: Ollama con **`qwen3.5:9b`** (6,6–7,6 GB; tools y thinking) como
+principal y **`gemma4:12b`** (7,7–8,0 GB) como comparación de otra familia.
+Los ids de modelo son configuración, no código, porque los nombres del tier
+gratuito cambian seguido (aprendido en `multi-provider-agent`, que necesitó un
+pool de modelos).
+**Criterio de hardware.** RTX 5070 Ti con 16 GB de VRAM, de los que ~3 GB ya
+están en uso. El modelo tiene que entrar entero en la VRAM con lugar para el
+contexto. `gpt-oss:20b` (~12–13 GB) entra justo; `qwen3.5:27b` y `gemma4:26b`
+(16–20 GB) se pasarían a la RAM y serían lentos.
+**Descartadas.** Groq por defecto (en `multi-provider-agent` rechazó pedidos
+con herramientas en algunos modelos; queda como proveedor opcional si hay
+tiempo); modelos gratuitos de OpenRouter (límites bajos y cambiantes); un
+modelo pago por defecto (rompe la restricción de correr gratis).
+
+## D-04 · El LLM extrae, el código planifica y ejecuta — **Aceptada**
+
+**Contexto.** Hay dos formas de usar herramientas en LangGraph: (a) el modelo
+emite llamadas a herramientas (`bind_tools`) en un bucle ReAct; (b) el modelo
+emite un `ParsedQuestion` estructurado y código determinístico lo traduce a
+llamadas.
+**Decisión.** (b). Cada llamada se deriva de cuatro campos (métrica, jugador,
+ventana, zona/estadística), así que dejar que el modelo elija libremente
+agrega modos de falla (herramienta equivocada, argumentos inventados, bucles)
+sin agregar capacidad. Rutear con código implica que la abstención y la
+aclaración no se pueden desactivar con un prompt. La validez de las llamadas
+se sigue midiendo: compara la traducción `ParsedQuestion` → herramienta contra
+`expected_tool`.
+**Descartada.** ReAct con `bind_tools`: parece más "agéntico", es más difícil
+de testear, y el eval mediría sobre todo el comportamiento del bucle. Vale la
+pena mencionarlo en el README como la alternativa y por qué perdió.
+
+## D-05 · Límites de las zonas — **Aceptada** (2026-12-03), refinable
+
+**Decisión.** Con `d` = distancia a la red: red `d < 3,0 m`; medio
+(transición, "tierra de nadie") `3,0 ≤ d < 6,95`; fondo `d ≥ 6,95`.
+**Fuentes.** El reglamento FIP define la cancha de 20 × 10 m y la línea de
+saque a 6,95 m de la red: ese límite es normativo. El reglamento **no** define
+"zona de red", "medio" ni "fondo"; son términos tácticos y las guías de
+entrenadores no coinciden (0–2 m, 0–3 m, "hasta ~3 m antes de la red"). Se
+toma 3 m por ser el valor más repetido.
+**Cómo se refina.** Las constantes viven en `court.py`; cambiarlas regenera
+automáticamente las respuestas esperadas. Cambiarlas después de una corrida de
+test sube `eval_set_version`.
+
+## D-06 · Regla de ambigüedad — **Aceptada** (2026-12-03)
+
+Sin referencia temporal ⇒ todo el partido; referencia temporal vaga ⇒
+preguntar; sin jugador ⇒ preguntar; "velocidad" sin media/máxima ⇒ preguntar;
+lo que se resuelve con `match.json` ⇒ resolver. Detalle en EVAL-PLAN §3. Esta
+regla define el grupo de preguntas ambiguas, por eso se fija antes de la fase 2.
+
+## D-07 · Sin base vectorial — **Aceptada**
+
+**Por qué.** Los datos son una tabla numérica y las preguntas se resuelven con
+cálculos. El único texto libre es un catálogo de ejercicios (~10 entradas,
+`data/drills.yaml`) que `get_drills(focus)` devuelve completo. Buscar entre 10
+elementos es una consulta directa.
+**Quién lo valida.** El dueño del repo, como jugador: que los ejercicios sean
+reales y estén bien planteados.
+
+## D-08 · CSV para la tabla de eventos — **Aceptada**
+
+48 000 filas para 20 min a 10 Hz son ~1,5 MB: se lee en GitHub, se puede
+diffear y no requiere `pyarrow`. **Descartadas:** Parquet (más chico y tipado;
+irrelevante a este tamaño), SQLite (agrega una capa de consultas que nadie necesita).
+
+## D-09 · Homografía en numpy — **Aceptada**
+
+Cuatro pares de puntos → DLT → sistema lineal de 8×8. ~20 líneas, testeable
+con una matriz conocida, explicable en una entrevista. **Descartada:**
+`cv2.findHomography` (funciona, pero mete OpenCV en el núcleo y esconde la matemática).
+
+## D-10 · Sin interpolación, umbral de cobertura 0,5 — **Propuesta**
+
+Los huecos quedan como huecos. Una métrica sobre una ventana con menos del
+50 % de muestras visibles devuelve `insufficient_coverage` y el agente se
+abstiene. Interpolar produciría un número para un tiempo que el tracker no
+vio. El 0,5 es arbitrario y está documentado; el caso de cobertura baja de
+`synthetic-03` queda bien por debajo (40 %).
+
+## D-11 · Muestreo a 10 Hz — **Propuesta**
+
+En pádel el movimiento va de caminar a sprint (≤ ~7 m/s). A 10 Hz un paso es
+≤ 0,7 m, suficiente para distancia y zonas, y los archivos quedan chicos.
+**Descartado:** los fps nativos (3 veces más filas, más ruido en la velocidad por paso).
+
+## D-12 · Velocidad = media móvil de 1 s; saltos > 8 m/s descartados — **Propuesta**
+
+Un máximo cuadro a cuadro está dominado por el ruido de la detección. El
+máximo de una media móvil de 1 s es estable y sigue siendo exacto en tramos
+sintéticos de velocidad constante. 8 m/s supera el sprint de élite en una
+mitad de 10 m; un paso más rápido es un cambio de ID, no un jugador. Los pasos
+descartados se cuentan y se exponen.
+
+## D-13 · ByteTrack — **Aceptada**
+
+Lo pide el brief; Ultralytics trae `bytetrack.yaml` junto con BoT-SORT y
+TrackTrack. ByteTrack no tiene re-identificación por apariencia, así que habrá
+cambios de ID cuando los jugadores se crucen; `assign.py` los maneja con la
+mitad de cancha y la última posición, más barato y más explicable que ReID
+para 4 jugadores.
+
+## D-14 · YOLO26n como detector — **Propuesta**
+
+Modelo por defecto actual de Ultralytics (documentación del 2026-12-03). La
+versión nano alcanza para 4 personas grandes con cámara fija y corre en CPU
+para una ingesta única. Se revisa con el video real: los jugadores del lado
+lejano, detrás del vidrio, pueden necesitar la versión `s`.
+
+## D-15 · Empaquetado: `pyproject.toml`, layout src, extras, pip — **Propuesta**
+
+Extras: `agent`, `obs`, `video`, `demo`, `dev`. El CI instala todo menos
+`video`. `uv` no está instalado en esta máquina; pip + `requirements-lock.txt`
+mantiene una sola herramienta. **Descartado:** layout solo con requirements
+(los repos anteriores; sin paquete instalable, con hacks de `sys.path` en los scripts).
+
+## D-16 · Idioma — **Aceptada** (2026-12-03)
+
+- **Código, comentarios, CONTRIBUTING.md y README: inglés.** El README es lo primero
+  que ve quien contrata, y los puestos remotos internacionales se evalúan en inglés.
+- **Documentos de diseño en `docs/`: español.** Es donde se razonan las
+  decisiones, y se defienden mejor en el idioma propio.
+- **Producto (preguntas del eval, respuestas del agente, demo): español
+  rioplatense**, porque así preguntan los jugadores.
+
+## D-17 · Eval con LLM real fuera del CI — **Aceptada**
+
+Necesita claves, consume la cuota gratuita y no es determinístico; un CI en
+rojo porque falló el tier gratuito no enseña nada. El CI verifica todo lo
+determinístico, incluido que las respuestas esperadas estén al día.
+
+## D-18 · Efecto secundario después del interrupt, en su propio nodo — **Aceptada**
+
+LangGraph vuelve a ejecutar un nodo desde el principio al reanudar (regla
+documentada de los interrupts). `human_review` solo interrumpe;
+`save_recommendation` es otro nodo y hace un upsert con clave `thread_id`, así
+que una re-ejecución no puede guardar dos veces.
+
+## D-19 · Fuente del video real — **Abierta**
+
+La fase 1 se puede testear completa sin video. Para que la historia de la
+ingesta sea real hace falta un partido filmado con cámara fija (detrás del
+fondo, en alto, con la cancha completa en el cuadro, ≥ 720p). El video nunca
+se commitea; solo se publican eventos anonimizados, después de que el dueño
+del repo los revise.
+
+**Opciones, de menor a mayor riesgo:**
+1. *Grabación propia*: un partido del dueño del repo, con el celular en
+   trípode o con la cámara fija del club, si la tiene. Requiere el
+   consentimiento de los otros tres jugadores.
+2. *Video de YouTube con licencia Creative Commons* (filtro "Creative Commons"
+   de YouTube) o con permiso escrito de quien lo subió.
+3. *Cualquier video de YouTube descargado*: los términos de servicio de
+   YouTube prohíben descargar sin autorización, y el contenido tiene derechos
+   de autor. Riesgo bajo si el video queda privado y en local, pero es una
+   zona gris para un proyecto que se publica.
+
+**Descartadas.** Transmisiones en vivo o de TV (la cámara corta a repeticiones
+y primeros planos, lo que rompe la homografía; captar el stream suma
+complejidad sin beneficio). Datasets académicos de terceros (el dueño del
+repo prefiere no depender de ellos).
+
+Si no se consigue video, se aplica el recorte 2 de SCOPE.md.
+
+## D-20 · Sin código de PeopleFlow-Analytics — **Aceptada**
+
+Trabajo grupal, cuatro autores, "all rights reserved". El tracking se escribe
+de nuevo a partir de la documentación de Ultralytics.
+
+## D-21 · Gradio para la demo — **Propuesta** (se confirma en la fase 5)
+
+Nativo en Hugging Face Spaces, tiene un componente de chat y botones simples
+para aprobar / editar / rechazar. **Descartado:** Streamlit (su modelo de
+re-ejecución complica manejar el estado al reanudar después de un interrupt).

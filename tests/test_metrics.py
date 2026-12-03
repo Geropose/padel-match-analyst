@@ -1,12 +1,16 @@
+import math
+
 import pytest
 from conftest import build_match
 
+from padel_analyst.court import Zone
 from padel_analyst.metrics import (
     InvalidWindowError,
     UnknownPlayerError,
     coverage,
     distance_covered,
     window_indices,
+    zone_time,
 )
 
 # --- windows -----------------------------------------------------------------
@@ -96,3 +100,31 @@ def test_distance_respects_the_window() -> None:
 def test_invisible_player_has_zero_distance() -> None:
     result = distance_covered(build_match({"A": [None] * 5}), "A")
     assert (result.distance_m, result.observed_s) == (0.0, 0.0)
+
+
+# --- zones -------------------------------------------------------------------
+
+
+def test_zone_time_counts_visible_samples_per_zone() -> None:
+    # y = 9 is 1 m from the net, y = 5 is 5 m (middle), y = 1 is 9 m (back).
+    track = [(5.0, 9.0)] * 4 + [(5.0, 5.0)] * 3 + [(5.0, 1.0)] * 2 + [None]
+    result = zone_time(build_match({"A": track}), "A")
+    assert result.seconds == {
+        Zone.NET: pytest.approx(0.4),
+        Zone.MIDDLE: pytest.approx(0.3),
+        Zone.BACK: pytest.approx(0.2),
+    }
+    assert result.visible_s == pytest.approx(0.9)
+    # Fractions are over visible time: the gap is not counted as "back".
+    assert result.fractions[Zone.NET] == pytest.approx(4 / 9)
+
+
+def test_zone_time_on_the_far_half_uses_distance_to_the_net() -> None:
+    result = zone_time(build_match({"C": [(5.0, 11.0)] * 3}), "C")
+    assert result.fractions[Zone.NET] == 1.0
+
+
+def test_zone_fractions_are_nan_when_never_visible() -> None:
+    result = zone_time(build_match({"A": [None] * 3}), "A")
+    assert math.isnan(result.fractions[Zone.NET])
+    assert result.visible_s == 0.0

@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 
+from padel_analyst.court import ZONES, Zone, zones_of
 from padel_analyst.schema import PLAYERS, Match, Player
 
 MAX_PLAUSIBLE_SPEED_MPS = 8.0
@@ -156,3 +157,36 @@ def distance_covered(
     distance = sum(float(np.hypot(np.diff(x), np.diff(y)).sum()) for x, y in smoothed)
     steps = sum(len(x) - 1 for x, _ in smoothed)
     return DistanceResult(distance_m=distance, observed_s=steps * s.dt_s, dropped_jumps=dropped)
+
+
+@dataclass(frozen=True)
+class ZoneResult:
+    """Time in each zone during a window.
+
+    ``seconds``: visible seconds per zone. ``visible_s``: total visible seconds.
+    ``fractions``: ``seconds / visible_s`` per zone (NaN if never visible), so a
+    tracking gap never counts as time in any zone.
+    """
+
+    seconds: dict[Zone, float]
+    visible_s: float
+    fractions: dict[Zone, float]
+
+
+def zone_time(
+    match: Match, player: Player, start_s: float | None = None, end_s: float | None = None
+) -> ZoneResult:
+    """Seconds and fraction of visible time ``player`` spent at the net, middle and back.
+
+    Uses raw positions (no smoothing). Zones are defined in ``court.zones_of``.
+    """
+    s = _player_slice(match, player, start_s, end_s)
+    labels = zones_of(s.y[s.visible])
+    counts = {zone: int((labels == zone.value).sum()) for zone in ZONES}
+    visible = len(labels)
+    # Fractions from integer counts, so 4800 of 12000 samples is exactly 0.4.
+    fractions = {
+        zone: (count / visible if visible > 0 else math.nan) for zone, count in counts.items()
+    }
+    seconds = {zone: count * s.dt_s for zone, count in counts.items()}
+    return ZoneResult(seconds=seconds, visible_s=visible * s.dt_s, fractions=fractions)

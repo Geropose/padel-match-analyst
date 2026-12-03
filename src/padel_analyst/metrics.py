@@ -28,6 +28,7 @@ from padel_analyst.schema import PLAYERS, Match, Player
 
 MAX_PLAUSIBLE_SPEED_MPS = 8.0
 SMOOTHING_WINDOW_S = 0.5
+SPEED_WINDOW_S = 1.0
 # Window comparisons tolerate this much floating-point error, in seconds.
 _TIME_EPS_S = 1e-9
 
@@ -190,3 +191,107 @@ def zone_time(
     }
     seconds = {zone: count * s.dt_s for zone, count in counts.items()}
     return ZoneResult(seconds=seconds, visible_s=visible * s.dt_s, fractions=fractions)
+
+
+@dataclass(frozen=True)
+class SpeedResult:
+    """Speed statistics in m/s.
+
+    ``mean_mps``: distance / observed time (NaN if nothing was observed).
+    ``max_mps``: highest 1 s rolling mean of the smoothed step speed (NaN if no
+    run lasts ``SPEED_WINDOW_S``). A raw per-step maximum would be one noisy frame.
+    """
+
+    mean_mps: float
+    max_mps: float
+
+
+def speed_stats(
+    match: Match, player: Player, start_s: float | None = None, end_s: float | None = None
+) -> SpeedResult:
+    """Mean and maximum speed of ``player`` in the window, in m/s."""
+    s = _player_slice(match, player, start_s, end_s)
+    smoothed, _ = _smoothed_runs(s)
+    window = max(1, round(SPEED_WINDOW_S / s.dt_s))
+    distance = 0.0
+    steps = 0
+    best = -math.inf
+    for x, y in smoothed:
+        step_speed = np.hypot(np.diff(x), np.diff(y)) / s.dt_s
+        distance += float(step_speed.sum()) * s.dt_s
+        steps += len(step_speed)
+        if len(step_speed) >= window:
+            rolling = pd.Series(step_speed).rolling(window).mean().max()
+            best = max(best, float(rolling))
+    mean = distance / (steps * s.dt_s) if steps else math.nan
+    return SpeedResult(mean_mps=mean, max_mps=best if best > -math.inf else math.nan)
+
+
+@dataclass(frozen=True)
+class SpacingResult:
+    """Mean distance in metres between the two players of a team.
+
+    ``both_visible_fraction``: share of the window's samples where both were
+    visible; the mean is over those samples only (NaN if there are none).
+    """
+
+    mean_m: float
+    both_visible_fraction: float
+
+
+def partner_spacing(
+    match: Match, team: str, start_s: float | None = None, end_s: float | None = None
+) -> SpacingResult:
+    """How far apart the two players of ``team`` (``"1"`` or ``"2"``) stood, on average."""
+    if team not in match.meta.teams:
+        raise MetricInputError(f"unknown team {team!r}; teams are '1' and '2'")
+    first, second = match.meta.teams[team]  # type: ignore[index]
+    a = _player_slice(match, first, start_s, end_s)
+    b = _player_slice(match, second, start_s, end_s)
+    both = a.visible & b.visible
+    gaps = np.hypot(a.x[both] - b.x[both], a.y[both] - b.y[both])
+    mean = float(gaps.mean()) if both.any() else math.nan
+    return SpacingResult(mean_m=mean, both_visible_fraction=float(both.mean()))
+
+
+RANK_METRICS = (
+    "distance",
+    "net_fraction",
+    "middle_fraction",
+    "back_fraction",
+    "mean_speed",
+    "max_speed",
+)
+
+
+def player_metric(
+    match: Match,
+    player: Player,
+    metric: str,
+    start_s: float | None = None,
+    end_s: float | None = None,
+) -> float:
+    """One number for ``player``: a ``RANK_METRICS`` name -> metres, fraction or m/s."""
+    if metric == "distance":
+        return distance_covered(match, player, start_s, end_s).distance_m
+    if metric.endswith("_fraction"):
+        zone = Zone(metric.removesuffix("_fraction"))
+        return zone_time(match, player, start_s, end_s).fractions[zone]
+    if metric == "mean_speed":
+        return speed_stats(match, player, start_s, end_s).mean_mps
+    if metric == "max_speed":
+        return speed_stats(match, player, start_s, end_s).max_mps
+    raise MetricInputError(f"unknown metric {metric!r}; choose one of {list(RANK_METRICS)}")
+
+
+def rank_players(
+    match: Match, metric: str, start_s: float | None = None, end_s: float | None = None
+) -> list[tuple[Player, float]]:
+    """All four players ordered by ``metric``, highest first; ties keep A-D order.
+
+    NaN values (player never visible) go last.
+    """
+    values = [(p, player_metric(match, p, metric, start_s, end_s)) for p in PLAYERS]
+    return sorted(
+        values, key=lambda pv: (math.isnan(pv[1]), -pv[1] if not math.isnan(pv[1]) else 0)
+    )

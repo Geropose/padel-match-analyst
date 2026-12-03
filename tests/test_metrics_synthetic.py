@@ -10,7 +10,13 @@ from functools import cache
 import pytest
 
 from padel_analyst.court import ZONES, Zone
-from padel_analyst.metrics import distance_covered, zone_time
+from padel_analyst.metrics import (
+    distance_covered,
+    partner_spacing,
+    rank_players,
+    speed_stats,
+    zone_time,
+)
 from padel_analyst.schema import PLAYERS
 from padel_analyst.synthetic import SyntheticMatch, synthetic_01, synthetic_02, synthetic_03
 
@@ -92,3 +98,42 @@ def test_zone_time_matches_the_schedule(match_id: str, player: str) -> None:
 def test_player_a_is_at_the_net_exactly_forty_percent_of_synthetic_01() -> None:
     result = zone_time(_synth("synthetic-01").match, "A")
     assert result.fractions[Zone.NET] == 0.4
+
+
+@pytest.mark.parametrize("match_id", ["synthetic-01", "synthetic-03"])
+@pytest.mark.parametrize("player", PLAYERS)
+def test_mean_speed_is_distance_over_observed_time(match_id: str, player: str) -> None:
+    synth = _synth(match_id)
+    n = synth.match.meta.n_samples
+    expected = synth.truth.distance_m(player, 0, n) / (
+        synth.truth.valid_steps(player, 0, n) * synth.truth.dt_s
+    )
+    assert speed_stats(synth.match, player).mean_mps == pytest.approx(expected)
+
+
+def test_max_speed_of_a_full_sprint_is_exact() -> None:
+    """A's 7 m retreats take 14 steps at 5 m/s: long enough to show the full speed."""
+    assert speed_stats(_synth("synthetic-01").match, "A").max_mps == pytest.approx(5.0)
+    # B's moves are shorter than 1 s, so their 1 s average stays below the raw speed.
+    assert speed_stats(_synth("synthetic-01").match, "B").max_mps < 5.0
+
+
+@pytest.mark.parametrize("match_id", ["synthetic-01", "synthetic-02", "synthetic-03"])
+@pytest.mark.parametrize(("team", "pair"), [("1", ("A", "B")), ("2", ("C", "D"))])
+def test_partner_spacing_matches_the_schedule(
+    match_id: str, team: str, pair: tuple[str, str]
+) -> None:
+    synth = _synth(match_id)
+    # Noise is zero-mean but distance is not linear in it: allow 1 cm on synthetic-02.
+    tolerance = 0.01 if match_id == "synthetic-02" else 1e-9
+    for start, end, i0, i1 in _windows(synth):
+        result = partner_spacing(synth.match, team, start, end)
+        assert result.mean_m == pytest.approx(
+            synth.truth.partner_spacing_m(*pair, i0, i1), abs=tolerance
+        )
+
+
+def test_ranking_by_distance_in_synthetic_01() -> None:
+    ranking = rank_players(_synth("synthetic-01").match, "distance")
+    assert [p for p, _ in ranking] == ["A", "C", "D", "B"]
+    assert [round(v) for _, v in ranking] == [2800, 2400, 2200, 2000]

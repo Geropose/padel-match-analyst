@@ -5,10 +5,16 @@ from conftest import build_match
 
 from padel_analyst.court import Zone
 from padel_analyst.metrics import (
+    RANK_METRICS,
     InvalidWindowError,
+    MetricInputError,
     UnknownPlayerError,
     coverage,
     distance_covered,
+    partner_spacing,
+    player_metric,
+    rank_players,
+    speed_stats,
     window_indices,
     zone_time,
 )
@@ -128,3 +134,84 @@ def test_zone_fractions_are_nan_when_never_visible() -> None:
     result = zone_time(build_match({"A": [None] * 3}), "A")
     assert math.isnan(result.fractions[Zone.NET])
     assert result.visible_s == 0.0
+
+
+# --- speed -------------------------------------------------------------------
+
+
+def test_max_speed_is_exact_when_a_move_lasts_long_enough() -> None:
+    # 14 steps at 5 m/s: smoothing ramps 4 steps at each end, leaving 10 steps
+    # (exactly the 1 s window) at full speed.
+    match = build_match({"A": _line(1.0, 8.0, steps=14)})
+    result = speed_stats(match, "A")
+    assert result.max_mps == pytest.approx(5.0)
+    assert result.mean_mps == pytest.approx(7.0 / 2.3)  # 7 m over 23 steps of 0.1 s
+
+
+def test_a_short_burst_does_not_reach_its_raw_speed() -> None:
+    match = build_match({"A": _line(1.0, 3.0, steps=4)})  # 2 m in 0.4 s = 5 m/s raw
+    assert speed_stats(match, "A").max_mps < 5.0
+
+
+def test_speed_is_nan_without_a_long_enough_run() -> None:
+    result = speed_stats(build_match({"A": [(1.0, 2.0)] * 5 + [None] * 5}), "A")
+    assert result.mean_mps == 0.0
+    assert math.isnan(result.max_mps)
+    assert math.isnan(speed_stats(build_match({"A": [None] * 5}), "A").mean_mps)
+
+
+# --- partner spacing -----------------------------------------------------------
+
+
+def test_partner_spacing_uses_samples_where_both_are_visible() -> None:
+    match = build_match(
+        {
+            "A": [(1.0, 5.0), (1.0, 5.0), None, (1.0, 5.0)],
+            "B": [(4.0, 9.0), (1.0, 9.0), (1.0, 9.0), None],
+        }
+    )
+    result = partner_spacing(match, "1")
+    assert result.mean_m == pytest.approx((5.0 + 4.0) / 2)  # 3-4-5 triangle, then 4 m
+    assert result.both_visible_fraction == 0.5
+
+
+def test_partner_spacing_rejects_unknown_team() -> None:
+    with pytest.raises(MetricInputError):
+        partner_spacing(build_match({"A": [(1.0, 1.0)]}), "3")
+
+
+def test_partner_spacing_is_nan_when_never_together() -> None:
+    match = build_match({"A": [(1.0, 5.0), None], "B": [None, (1.0, 9.0)]})
+    assert math.isnan(partner_spacing(match, "1").mean_m)
+
+
+# --- ranking -----------------------------------------------------------------
+
+
+def test_rank_players_orders_highest_first_and_puts_nan_last() -> None:
+    match = build_match(
+        {
+            "A": _line(1.0, 2.0, steps=10),
+            "B": _line(1.0, 4.0, steps=10),
+            "C": [None] * 20,
+            "D": _line(1.0, 3.0, steps=10),
+        }
+    )
+    ranking = rank_players(match, "distance")
+    assert [p for p, _ in ranking] == ["B", "D", "A", "C"]
+    assert ranking[0][1] == pytest.approx(3.0)
+    assert [p for p, _ in rank_players(match, "max_speed")][-1] == "C"
+
+
+def test_rank_players_ties_keep_alphabetical_order() -> None:
+    match = build_match({"A": [(5.0, 9.0)] * 3})  # everyone else stands still too
+    assert [p for p, _ in rank_players(match, "mean_speed")] == ["A", "B", "C", "D"]
+
+
+def test_player_metric_covers_every_rank_metric_and_rejects_others() -> None:
+    match = build_match({"A": [(5.0, 9.0)] * 3})
+    for metric in RANK_METRICS:
+        player_metric(match, "A", metric)
+    assert player_metric(match, "A", "net_fraction") == 1.0
+    with pytest.raises(MetricInputError, match="unknown metric"):
+        player_metric(match, "A", "ball_speed")

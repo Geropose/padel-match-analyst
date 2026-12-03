@@ -1,0 +1,33 @@
+{
+  "match_id": "synthetic-01",
+  "source": "synthetic",
+  "sample_rate_hz": 10.0,
+  "duration_s": 1200.0,
+  "teams": {
+    "1": [
+      "A",
+      "B"
+    ],
+    "2": [
+      "C",
+      "D"
+    ]
+  },
+  "segments": [
+    {
+      "name": "set_1",
+      "start_s": 0.0,
+      "end_s": 600.0
+    },
+    {
+      "name": "set_2",
+      "start_s": 600.0,
+      "end_s": 1200.0
+    }
+  ],
+  "generator": {
+    "seed": 1,
+    "version": "1",
+    "noise_sd_m": 0.0
+  }
+}

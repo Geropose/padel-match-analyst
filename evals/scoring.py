@@ -14,8 +14,8 @@ import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from evals.harness import Interaction, ToolCall, Turn
-from evals.questions import EVALS_DIR, Expected, ExpectedTool
-from padel_analyst.schema import MatchMeta
+from evals.questions import EVALS_DIR, TOLERANCES, Expected, ExpectedTool
+from padel_analyst.schema import PLAYERS, MatchMeta
 from padel_analyst.tools import TOOLS, ToolContext
 
 PRICES_PATH = EVALS_DIR / "prices.yaml"
@@ -35,6 +35,7 @@ UNIT_ALIASES: dict[str, tuple[str, float]] = {
     "player": ("player", 1.0),
 }
 WINDOW_EPS_S = 1e-6
+PLAYER_LETTERS = frozenset(PLAYERS)
 
 
 def wilson_interval(k: int, n: int, z: float = WILSON_Z) -> tuple[float, float]:
@@ -70,6 +71,29 @@ def value_matches(expected: Expected, value: float | str | None, unit: str | Non
     if canonical != expected.unit:
         return False
     return abs(number * factor - float(expected.value)) <= (expected.tolerance or 0.0) + 1e-9
+
+
+def value_supported(turn: Turn) -> bool:
+    """Whether the turn's answer value is backed by one of its own evidence items.
+
+    A number is backed when some evidence equals it within that evidence
+    unit's tolerance (after unit conversion, as in :func:`value_matches`); a
+    player letter is backed when some evidence is about that player (e.g. a
+    ranking). A turn with no value has nothing to back.
+    """
+    if turn.value is None:
+        return True
+    if isinstance(turn.value, str) and turn.value.strip().upper() in PLAYER_LETTERS:
+        return any(e.player == turn.value.strip().upper() for e in turn.evidence)
+    return any(
+        value_matches(
+            Expected(action="answer", value=e.value, unit=e.unit, tolerance=TOLERANCES[e.unit]),
+            turn.value,
+            turn.unit,
+        )
+        for e in turn.evidence
+        if e.unit in TOLERANCES
+    )
 
 
 def tool_call_valid(call: ToolCall) -> bool:
@@ -146,6 +170,7 @@ class Scored(BaseModel):
     tool_calls: int
     valid_tool_calls: int
     tool_correct: bool | None  # quantitative
+    unsupported_value: bool  # some answer turn gave a value no evidence backs
     draft_verified: bool | None
     errors: int
     latency_s: float
@@ -198,6 +223,7 @@ def score(interaction: Interaction, ctx: ToolContext) -> Scored:
         tool_calls=len(calls),
         valid_tool_calls=sum(tool_call_valid(c) for c in calls),
         tool_correct=tool_correct,
+        unsupported_value=any(t.action == "answer" and not value_supported(t) for t in turns),
         draft_verified=next(
             (t.draft_verified for t in turns if t.draft_verified is not None), None
         ),
@@ -268,6 +294,7 @@ def summarize(rows: list[Scored], model_label: str | None = None) -> dict[str, A
             "wrongful_clarification": _flag_rate(quant, "wrongful_clarification"),
             "abstention_reason_accuracy": _flag_rate(unans, "reason_correct"),
             "hallucination_rate": _flag_rate(unans, "hallucinated"),
+            "unsupported_values": _flag_rate(rows, "unsupported_value"),
             "clarified_slot_accuracy": _flag_rate(rows, "slot_correct"),
             "tool_call_validity": rate(
                 sum(r.valid_tool_calls for r in rows), sum(r.tool_calls for r in rows)

@@ -15,9 +15,10 @@ from evals.scoring import (
     tool_call_matches,
     tool_call_valid,
     value_matches,
+    value_supported,
     wilson_interval,
 )
-from padel_analyst.tools import ToolContext
+from padel_analyst.tools import Evidence, ToolContext
 
 
 @pytest.fixture(scope="module")
@@ -211,3 +212,52 @@ def test_cost_lookup() -> None:
     assert cost_usd("mystery:model", 1000, 100) is None
     assert cost_usd(None, 0, 0) == 0.0
     assert cost_usd(None, 5, 0) is None
+
+
+def _ev(value: float, unit: str, player: str | None = "A") -> Evidence:
+    return Evidence(
+        tool="t",
+        match_id="synthetic-01",
+        player=player,
+        start_s=0.0,
+        end_s=1.0,
+        metric="m",
+        value=value,
+        unit=unit,
+        coverage=1.0,
+    )
+
+
+@pytest.mark.parametrize(
+    ("turn", "supported"),
+    [
+        (Turn(action="answer", value=None), True),  # nothing to back
+        (Turn(action="answer", value=14.2, unit="s"), False),  # invented: no evidence
+        (Turn(action="answer", value=4.0, unit="min", evidence=[_ev(240.0, "s")]), True),
+        (Turn(action="answer", value=4.2, unit="min", evidence=[_ev(240.0, "s")]), False),
+        (Turn(action="answer", value=40, unit="%", evidence=[_ev(0.4, "fraction")]), True),
+        (Turn(action="answer", value="b", unit="player", evidence=[_ev(1.0, "m", "B")]), True),
+        (Turn(action="answer", value="C", unit="player", evidence=[_ev(1.0, "m", "B")]), False),
+        (Turn(action="answer", value=2400, unit="m", evidence=[_ev(2400.0, "furlong")]), False),
+    ],
+)
+def test_value_supported(turn: Turn, supported: bool) -> None:
+    assert value_supported(turn) is supported
+
+
+def test_unsupported_values_are_counted_in_every_group(ctx: ToolContext) -> None:
+    invented = Turn(action="answer", value=0.42, unit="fraction")
+    ambiguous = _q(
+        "ambiguous", Expected(action="clarify", slot="window", reply="set 2", after=FRACTION)
+    )
+    s = score(Interaction(ambiguous, [invented]), ctx)
+    assert s.unsupported_value is True
+    clean = score(
+        Interaction(_q("unanswerable", Expected(action="abstain")), [Turn(action="abstain")]), ctx
+    )
+    assert clean.unsupported_value is False
+    summary = summarize([s, clean])
+    assert (
+        summary["secondary"]["unsupported_values"]["k"],
+        summary["secondary"]["unsupported_values"]["n"],
+    ) == (1, 2)

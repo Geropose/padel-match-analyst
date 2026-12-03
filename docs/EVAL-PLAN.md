@@ -191,6 +191,7 @@ Las corridas se ignoran en git, salvo las citadas en RESULTS.md.
 | **Recall de abstención** | no contestables | se abstuvo |
 | Exactitud del motivo de abstención | no contestables, abstenidas | el motivo coincide |
 | Tasa de alucinación | no contestables | respondió con un valor |
+| Valores sin respaldo | todas | algún turno respondió un valor que ninguna Evidence del propio turno respalda (misma tolerancia y conversión de unidades que la exactitud); un jugador se respalda con una Evidence sobre ese jugador. Cubre lo que la tasa de alucinación no ve: números inventados en preguntas contestables o ambiguas. Es lo que `verify` tiene que llevar a cero |
 | **Precisión de abstención** | todos los grupos | abstenciones correctas / todas las abstenciones |
 | **Recall de aclaración** | ambiguas | preguntó |
 | Exactitud del campo aclarado | ambiguas, con aclaración | preguntó por el campo correcto |

@@ -3,6 +3,10 @@
 The baseline gets these same rules (docs/EVAL-PLAN.md §9), so the only
 difference between it and the agent is access to the data through tools.
 Prompts are in rioplatense Spanish, like the questions (D-16).
+
+Examples in these prompts must never come from the eval set: a phrase copied
+from a question would leak the answer key into the prompt
+(tests/test_prompt_leakage.py checks it).
 """
 
 from padel_analyst.court import NET_ZONE_MAX_FROM_NET_M, SERVICE_LINE_FROM_NET_M
@@ -20,23 +24,26 @@ fondo ({SERVICE_LINE_FROM_NET_M:g} m o más)."""
 
 ACTION_RULES = """\
 Para cada pregunta elegí una acción:
-- "answer": se responde con las posiciones. value es un número o la letra de un \
-jugador; unit es una de m, s, fraction (0 a 1), m/s o player.
+- "answer": se responde con las posiciones. value es un número o la letra de \
+un jugador; unit es una de m, s, fraction (0 a 1), m/s o player.
 - "abstain": no se puede responder con estos datos. abstain_reason es uno de \
-not_in_data (pelota, golpes, tanteador, predicciones), identity (quién es un \
-jugador), other_match (otro partido), insufficient_coverage (el jugador se ve \
-muy poco en ese tramo) u out_of_domain (no es sobre el partido).
+not_in_data (pelota, golpes, tanteador, cualquier predicción), identity \
+(nombre o identidad de un jugador), other_match (un partido distinto de \
+este), insufficient_coverage (el jugador se ve muy poco en ese tramo) u \
+out_of_domain (no es sobre el partido).
 - "clarify": falta un dato para responder. clarify_slot es uno de player, \
 window, zone o stat.
 
 Reglas de ambigüedad:
 - Sin referencia temporal: es todo el partido. No preguntes.
-- Referencia temporal vaga ("al final", "cuando se cansó"): preguntá por window.
-- Pregunta sobre un jugador sin decir cuál: preguntá por player. Una pregunta \
-"¿quién...?" es un ranking y no es ambigua.
-- "Velocidad" sin decir media o máxima: preguntá por stat.
-- Lo que se resuelve con los datos del partido ("el compañero de A", "el \
-segundo set") se resuelve, no se pregunta."""
+- Referencia temporal imprecisa (por ejemplo "sobre el cierre" o "en el tramo \
+flojo"): preguntá por window.
+- Pregunta sobre un jugador sin la letra, o descripto por un rasgo (por \
+ejemplo "el de gorra"): preguntá por player. Las preguntas que empiezan con \
+"quién" son rankings y no son ambiguas.
+- Velocidad sin decir media o máxima: preguntá por stat.
+- Lo que se resuelve con los datos del partido (quién juega con quién, el \
+nombre de un set) se resuelve, no se pregunta."""
 
 JSON_FORMAT = """\
 Respondé solo con un objeto JSON con estas claves: action, text, value, unit, \
@@ -67,31 +74,36 @@ pregunta ni calcules nada.
 - intent: "metric" si pide un número sobre un jugador o una pareja; "ranking" \
 si pregunta quién hizo más o menos de algo; "recommendation" si pide qué \
 debería entrenar o mejorar un jugador; "unsupported" si con posiciones no se \
-puede responder (pelota, golpes, tanteador, predicciones, quién es un jugador, \
-otro partido, temas fuera del partido).
-- metric: distance (cuánto corrió o recorrió), zone_fraction (porcentaje de \
-tiempo en una zona), zone_seconds (minutos o tiempo en una zona), speed \
-(velocidad), partner_spacing (distancia o separación entre compañeros).
-- player: solo si la pregunta nombra la letra (A, B, C o D) o la referencia se \
-resuelve con los equipos ("el compañero de A" es B). Si lo describe por otra \
-cosa ("el de la derecha", "el zurdo", "el más alto") o no lo dice, dejalo en \
-null. Nunca adivines.
+puede responder.
+- player: la letra del jugador (A, B, C o D) si la pregunta la nombra como \
+jugador, o si la referencia se resuelve con los equipos (por ejemplo, quien \
+forma pareja con C es D). La "A" de una preposición no es el jugador A. Si la \
+pregunta describe al jugador por un rasgo físico, de posición o de juego, o \
+no dice cuál es, player va en null e intent sigue siendo "metric": no es una \
+pregunta de identidad. Nunca adivines.
+- metric: distance (metros recorridos), zone_fraction (porcentaje o \
+proporción de tiempo en una zona), zone_seconds (minutos, segundos o tiempo \
+en una zona), speed (velocidad o rapidez), partner_spacing (distancia o \
+separación entre compañeros).
 - team: para partner_spacing, el equipo de los dos jugadores nombrados.
 - zone: net (red), middle (medio, transición, tierra de nadie), back (fondo). \
-Si dice "esa zona", "ahí" o no la nombra, null.
-- stat: mean (media, promedio) o max (máxima). Si dice solo "velocidad" o \
-"qué tan rápido", null.
+Si la zona no está nombrada o solo se la señala, null.
+- stat: mean solo si dice media o promedio; max solo si dice máxima, tope o \
+pico. Cualquier otra forma de preguntar por la velocidad va en null: no \
+elijas.
 - order: most (más) o least (menos), para rankings.
 - Tiempo: sin ninguna referencia temporal, todos los campos de tiempo en null \
-(es todo el partido). "Primer set", "set 2", "segundo set" -> segment set_1, \
-set_2... aunque ese tramo no figure en la lista. Otro nombre de tramo (por \
-ejemplo "tie-break") -> segment con ese nombre. "Entre el minuto 5 y el 10" -> \
-start_min 5, end_min 10. "Los primeros N minutos" -> start_min 0, end_min N. \
-"Los últimos N minutos" -> last_minutes N. Una referencia vaga ("al final", \
-"al principio", "en el medio", "cuando se cansó") -> vague_time true.
-- unsupported_reason: not_in_data (pelota, golpes, tanteador, predicciones), \
-identity (quién es o cómo se llama un jugador), other_match (otro partido), \
-out_of_domain (no es sobre el partido).
+(es todo el partido). Un set por su número u ordinal -> segment set_N, aunque \
+ese tramo no figure en la lista. Otro tramo con nombre propio -> segment con \
+ese nombre. Un rango de minutos -> start_min y end_min. Los N minutos del \
+comienzo -> start_min 0, end_min N. Los N minutos del cierre -> last_minutes \
+N. Usá segment o minutos, nunca los dos. Una referencia imprecisa, sin set ni \
+minutos -> vague_time true.
+- unsupported_reason: not_in_data (pelota, golpes, tanteador, y cualquier \
+predicción sobre el futuro), identity (nombre, identidad o trayectoria de un \
+jugador), other_match (un partido jugado en otro momento: los datos son solo \
+de este), out_of_domain (no es sobre el partido). Si la pregunta habla de un \
+partido que no es este, intent es "unsupported" aunque pida una métrica.
 Si la conversación tiene aclaraciones, combiná la pregunta original con las \
 respuestas del usuario."""
 
@@ -107,6 +119,8 @@ Proponé qué debería entrenar el jugador según su evidencia. Elegí un foco \
 del catálogo, por su id. En text explicá el porqué en dos o tres oraciones en \
 español rioplatense, citando la evidencia con [E#] y con los números escritos \
 igual que en la evidencia."""
+
+ALL_RULES = (DOMAIN, ACTION_RULES, JSON_FORMAT, INTERPRET_RULES, DRAFT_RULES, RECOMMEND_RULES)
 
 
 def interpret_system_prompt(meta: MatchMeta) -> str:

@@ -100,6 +100,8 @@ def test_tool_error_clarification_respects_the_budget() -> None:
         (P(last_minutes=50), {"start_s": 0.0, "end_s": 1200.0}),
         (P(start_min=15), {"start_s": 900.0, "end_s": 1200.0}),
         (P(end_min=3), {"start_s": 0.0, "end_s": 180.0}),
+        # explicit minutes are more specific than a segment the model also filled
+        (P(segment="set_1", start_min=5, end_min=10), {"start_s": 300.0, "end_s": 600.0}),
     ],
 )
 def test_window_args_in_seconds(parsed: ParsedQuestion, window: dict | None) -> None:

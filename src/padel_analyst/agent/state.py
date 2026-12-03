@@ -40,15 +40,19 @@ class ParsedQuestion(_Model):
             "position data cannot answer it."
         )
     )
+    player: Player | None = Field(
+        default=None,
+        description=(
+            "The player the question is about: A, B, C or D, when it names the letter as a "
+            "player or the reference resolves through the teams. Null if it does not say which."
+        ),
+    )
     metric: Metric | None = Field(
         default=None,
         description=(
             "distance (metres run), zone_fraction (share of time in a zone), zone_seconds "
             "(time in a zone), speed, partner_spacing (distance between partners)."
         ),
-    )
-    player: Player | None = Field(
-        default=None, description="A, B, C or D. Null if the question does not say which."
     )
     team: TeamId | None = Field(default=None, description="'1' (A, B) or '2' (C, D).")
     zone: Literal["net", "middle", "back"] | None = Field(

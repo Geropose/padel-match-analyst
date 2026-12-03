@@ -106,20 +106,19 @@ def route_tool_error(code: ToolErrorCode, clarifications_used: int) -> Route:
 def window_args(p: ParsedQuestion, meta: MatchMeta) -> dict[str, object] | None:
     """The tool ``window`` argument, in seconds; ``None`` means the whole match.
 
-    A segment name is passed through (the tool validates it). Minutes become
-    seconds; ``last_minutes`` counts back from the end of the match; a range
-    with only one end is closed with the start or the end of the match.
+    Explicit minutes are the most specific reference, so they win when the
+    model also fills a segment. ``last_minutes`` counts back from the end of
+    the match; a range with only one end is closed with the start or the end
+    of the match. A segment name alone is passed through (the tool validates it).
     """
-    if p.segment is not None:
-        return {"segment": p.segment}
     duration = meta.duration_s
+    if p.start_min is None and p.end_min is None and p.last_minutes is None:
+        return None if p.segment is None else {"segment": p.segment}
     if p.last_minutes is not None:
         return {
             "start_s": max(0.0, duration - p.last_minutes * SECONDS_PER_MINUTE),
             "end_s": duration,
         }
-    if p.start_min is None and p.end_min is None:
-        return None
     start = (p.start_min or 0.0) * SECONDS_PER_MINUTE
     end = duration if p.end_min is None else p.end_min * SECONDS_PER_MINUTE
     return {"start_s": start, "end_s": end}

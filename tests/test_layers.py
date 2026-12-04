@@ -2,6 +2,7 @@
 
     agent -> tools -> metrics -> schema, court
     ingest -> schema, court        (nothing in the core imports ingest)
+    demo -> agent, tools, store    (gradio only here)
     evals -> agent, tools, metrics
 
 Checked statically with ``ast`` on every module under ``src/padel_analyst``
@@ -30,12 +31,15 @@ ALLOWED: dict[str, set[str]] = {
     "agent": {"tools", "schema", "court", "store"},  # metrics only through tools
     "ingest": {"schema", "court"},
     "evals": {"agent", "tools", "metrics", "schema", "court", "store"},  # never ingest
+    "demo": {"agent", "tools", "schema", "court", "store"},  # the web demo, on top of the agent
 }
 
 # Third-party packages that only the agent layer may import (plus any langchain_*).
 LLM_PACKAGES = {"langgraph", "langfuse", "google", "ollama", "openai", "anthropic"}
 # Heavy optional packages (video extra): only inside functions of ingest/detect.py.
 VIDEO_PACKAGES = {"ultralytics", "cv2", "torch"}
+# The web UI library (demo extra): only the demo layer.
+UI_PACKAGES = {"gradio"}
 
 
 def _is_llm_package(root: str) -> bool:
@@ -92,6 +96,8 @@ def test_imports_respect_the_layers(path: Path) -> None:
                 assert target in ALLOWED[layer], f"{layer} must not import {target} ({name})"
         elif _is_llm_package(root):
             assert layer == "agent", f"{layer} must not import LLM package {name}"
+        elif root in UI_PACKAGES:
+            assert layer == "demo", f"{layer} must not import UI package {name}"
         elif root in VIDEO_PACKAGES:
             assert path == SRC / "ingest" / "detect.py", f"{name} only in ingest/detect.py"
             assert not top_level, f"{name} must be imported inside a function"

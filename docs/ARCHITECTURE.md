@@ -43,12 +43,14 @@ padel_analyst/
                   prompts.py, messages.py (textos fijos)          (extra: agent)
                   tracing.py: handler de Langfuse o no-op         (extra: obs)
   store.py        almacenamiento de recomendaciones (SQLite)      (núcleo)
-scripts/          make_synthetic.py, ingest_video.py, ask.py
+  demo/           limits.py (cupos), session.py (lógica del chat, sin gradio),
+                  ui.py (la página; único módulo que importa gradio) (extra: demo)
+scripts/          make_synthetic.py, ingest_video.py, build_space.py
 evals/            build_questions.py, questions.jsonl, run_eval.py, baselines.py
-app/              demo en Gradio                                  (extra: demo)
 ```
 
-Los imports solo van hacia abajo: `agent → tools → metrics → schema/court`.
+Los imports solo van hacia abajo: `agent → tools → metrics → schema/court`, y
+`demo → agent, tools, store` (gradio solo en `demo/`).
 `metrics` nunca importa `agent`; nada del núcleo importa `ingest`;
 `ingest/detect.py` importa `ultralytics` dentro de la función que lo usa, así
 que el CI nunca lo instala. `tests/test_layers.py` lo hace cumplir analizando
@@ -281,9 +283,9 @@ flowchart TD
 
 - `interrupt(payload)` en `clarify` y en `human_review`; se reanuda con
   `graph.invoke(Command(resume=value), config)` sobre el **mismo `thread_id`**.
-- Checkpointer: `InMemorySaver` en tests y evals; `SqliteSaver`
-  (`langgraph-checkpoint-sqlite`) para la CLI y la demo, con el archivo en
-  `.cache/`, ignorado por git.
+- Checkpointer: `InMemorySaver` en tests, evals y la demo (D-30); las
+  recomendaciones aprobadas de la demo van a un `RecommendationStore` SQLite
+  en memoria.
 - Motivos de abstención (conjunto cerrado, cada uno con un mensaje fijo en
   español en `agent/messages.py`): `not_in_data` (pelota, golpes, tanteador,
   quién ganó el punto), `identity` (quién es un jugador), `other_match`,
@@ -366,13 +368,12 @@ CUDA 12.8 o superior. La ingesta también corre en CPU, más lenta.
 | paquete | versión | licencia | nota |
 |---|---|---|---|
 | langgraph | 1.2.x | MIT | `interrupt`, `Command(resume=)`, checkpointers |
-| langgraph-checkpoint-sqlite | 3.1.x | MIT | |
 | langchain-core | 1.9.x | MIT | |
 | langchain-google-genai | 4.5.x | MIT | |
 | langchain-ollama | 1.2.x | MIT | |
 | langfuse | 5.3.x | MIT | SDK v5, Python ≥ 3.11 |
 | ultralytics | 8.4.x | **AGPL-3.0** | YOLO26 es el modelo por defecto actual; por eso el repo es AGPL-3.0 (D-01) |
-| gradio | 6.x | Apache-2.0 | solo la demo |
+| gradio | 6.33.x | Apache-2.0 | solo la demo (D-21); sus dependencias son MIT, BSD, Apache-2.0 o MPL-2.0 |
 | pandas, numpy, pydantic | actuales | BSD/MIT | núcleo |
 
 Se fijan con cotas de versión compatible (`>=1.2,<2`) en `pyproject.toml`; las

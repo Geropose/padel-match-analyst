@@ -38,6 +38,12 @@ agent = [
 obs = [
     "langfuse>=5.3,<6",
 ]
+# Web demo (docs/DECISIONS.md D-21). gradio is Apache-2.0; its dependency tree
+# is MIT, BSD, ISC, Apache-2.0 or MPL-2.0 (certifi, orjson, tqdm), all
+# compatible with AGPL-3.0. Checked on 2026-12-04.
+demo = [
+    "gradio>=6.33,<7",
+]
 # Offline ingestion from video. Never installed in CI: ultralytics is
 # AGPL-3.0 (see docs/DECISIONS.md D-01) and pulls in PyTorch.
 video = [

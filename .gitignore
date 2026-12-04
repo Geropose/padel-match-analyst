@@ -37,7 +37,9 @@ data/raw/
 *.jpg
 *.jpeg
 *.png
+*.gif
 !docs/**/*.png
+!docs/**/*.gif
 
 # Model weights downloaded by ultralytics
 *.pt

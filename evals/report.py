@@ -35,6 +35,8 @@ DEV_RUNS = {
     "llm_no_tools": "20261203T202229Z-llm_no_tools-dev",
     "agent, iteration 1": "20261203T201741Z-agent-dev",
     "agent, iteration 2": "20261203T202135Z-agent-dev",
+    # Same agent as iteration 2 plus Langfuse tracing (docs/DEBUGGING.md).
+    "agent, iteration 2, traced": "20261203T231203Z-agent-dev",
 }
 # The system whose misses are listed question by question.
 MISSES_RUN = TEST_RUNS["agent"]

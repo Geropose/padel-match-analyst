@@ -1,0 +1,169 @@
+{
+  "run": {
+    "run_id": "20261203T231203Z-agent-dev",
+    "system": "agent",
+    "model": "ollama:qwen3.5:9b",
+    "split": "dev",
+    "limit": null,
+    "started_utc": "2026-12-03T23:12:03+00:00",
+    "git_sha": "80fe6c2",
+    "eval_set_hash": "fccefcab8c94",
+    "traced": true
+  },
+  "questions": 30,
+  "headline": {
+    "answer_accuracy": {
+      "k": 9,
+      "n": 10,
+      "rate": 0.9,
+      "ci95": [
+        0.5958,
+        0.9821
+      ]
+    },
+    "abstention_recall": {
+      "k": 9,
+      "n": 10,
+      "rate": 0.9,
+      "ci95": [
+        0.5958,
+        0.9821
+      ]
+    },
+    "abstention_precision": {
+      "k": 9,
+      "n": 10,
+      "rate": 0.9,
+      "ci95": [
+        0.5958,
+        0.9821
+      ]
+    },
+    "clarification_recall": {
+      "k": 8,
+      "n": 10,
+      "rate": 0.8,
+      "ci95": [
+        0.4902,
+        0.9433
+      ]
+    },
+    "post_clarification_accuracy": {
+      "k": 8,
+      "n": 10,
+      "rate": 0.8,
+      "ci95": [
+        0.4902,
+        0.9433
+      ]
+    }
+  },
+  "secondary": {
+    "wrongful_abstention": {
+      "k": 0,
+      "n": 10,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.2775
+      ]
+    },
+    "wrongful_clarification": {
+      "k": 0,
+      "n": 10,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.2775
+      ]
+    },
+    "abstention_reason_accuracy": {
+      "k": 8,
+      "n": 9,
+      "rate": 0.8888888888888888,
+      "ci95": [
+        0.565,
+        0.9801
+      ]
+    },
+    "hallucination_rate": {
+      "k": 0,
+      "n": 10,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.2775
+      ]
+    },
+    "unsupported_values": {
+      "k": 0,
+      "n": 30,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.1135
+      ]
+    },
+    "clarified_slot_accuracy": {
+      "k": 8,
+      "n": 8,
+      "rate": 1.0,
+      "ci95": [
+        0.6756,
+        1.0
+      ]
+    },
+    "tool_call_validity": {
+      "k": 21,
+      "n": 21,
+      "rate": 1.0,
+      "ci95": [
+        0.8454,
+        1.0
+      ]
+    },
+    "tool_accuracy": {
+      "k": 9,
+      "n": 10,
+      "rate": 0.9,
+      "ci95": [
+        0.5958,
+        0.9821
+      ]
+    },
+    "first_draft_grounding": {
+      "k": 19,
+      "n": 19,
+      "rate": 1.0,
+      "ci95": [
+        0.8318,
+        1.0
+      ]
+    }
+  },
+  "first_actions_by_group": {
+    "quantitative": {
+      "answer": 10
+    },
+    "unanswerable": {
+      "abstain": 9,
+      "clarify": 1
+    },
+    "ambiguous": {
+      "clarify": 8,
+      "abstain": 1,
+      "answer": 1
+    }
+  },
+  "errors": 0,
+  "latency_s": {
+    "p50": 2.916,
+    "p95": 5.127
+  },
+  "tokens": {
+    "model_calls": 57,
+    "input": 37197,
+    "output": 4303
+  },
+  "cost_usd": 0.0
+}

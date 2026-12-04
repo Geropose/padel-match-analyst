@@ -88,6 +88,25 @@ agent spends more tokens per question than `llm_no_tools`. It makes at least
 two model calls per answer: one to interpret the question, one to draft the
 answer.
 
+## Observability
+
+With Langfuse keys set, every eval run is traced (`agent/tracing.py`). Each
+graph node is a span with its input and output, the deterministic ones
+included, and each model call is a generation with its tokens. Every trace
+carries the git sha as its version and the tags `run:`, `system:`, `split:`
+and `model:`, so two runs can be filtered and compared. The thread of each
+question is a Langfuse session.
+
+[docs/DEBUGGING.md](docs/DEBUGGING.md) walks through one dev miss with its
+trace. The agent answered "¿Cuánto corrió el compañero de A?" with a grounded
+value for the wrong player. The trace shows the error in the first span,
+`interpret`. Everything after it, `verify` included, behaved as designed.
+
+The traced dev run reproduced iteration 2's metrics and token counts exactly.
+Its latency was higher (*Cost and latency* table). This is one run on one
+machine, so the overhead of tracing is observed here, not measured in
+isolation.
+
 ## Reproduce
 
 ```bash
@@ -143,27 +162,27 @@ python -m evals.report                                  # rebuild the section be
 
 ### Dev split: headline metrics (the two agent iterations)
 
-| metric | always_abstain | llm_no_tools | agent, iteration 1 | agent, iteration 2 |
-|---|---|---|---|---|
-| Answer accuracy (quantitative) | 0/10 [0%, 28%] | 0/10 [0%, 28%] | 8/10 [49%, 94%] | 9/10 [60%, 98%] |
-| Abstention recall (unanswerable) | 10/10 [72%, 100%] | 8/10 [49%, 94%] | 8/10 [49%, 94%] | 9/10 [60%, 98%] |
-| Abstention precision (all) | 10/30 [19%, 51%] | 8/11 [43%, 90%] | 8/9 [56%, 98%] | 9/10 [60%, 98%] |
-| Clarification recall (ambiguous) | 0/10 [0%, 28%] | 6/10 [31%, 83%] | 8/10 [49%, 94%] | 8/10 [49%, 94%] |
-| Post-clarification accuracy (ambiguous) | 0/10 [0%, 28%] | 0/10 [0%, 28%] | 8/10 [49%, 94%] | 8/10 [49%, 94%] |
+| metric | always_abstain | llm_no_tools | agent, iteration 1 | agent, iteration 2 | agent, iteration 2, traced |
+|---|---|---|---|---|---|
+| Answer accuracy (quantitative) | 0/10 [0%, 28%] | 0/10 [0%, 28%] | 8/10 [49%, 94%] | 9/10 [60%, 98%] | 9/10 [60%, 98%] |
+| Abstention recall (unanswerable) | 10/10 [72%, 100%] | 8/10 [49%, 94%] | 8/10 [49%, 94%] | 9/10 [60%, 98%] | 9/10 [60%, 98%] |
+| Abstention precision (all) | 10/30 [19%, 51%] | 8/11 [43%, 90%] | 8/9 [56%, 98%] | 9/10 [60%, 98%] | 9/10 [60%, 98%] |
+| Clarification recall (ambiguous) | 0/10 [0%, 28%] | 6/10 [31%, 83%] | 8/10 [49%, 94%] | 8/10 [49%, 94%] | 8/10 [49%, 94%] |
+| Post-clarification accuracy (ambiguous) | 0/10 [0%, 28%] | 0/10 [0%, 28%] | 8/10 [49%, 94%] | 8/10 [49%, 94%] | 8/10 [49%, 94%] |
 
 ### Dev split: secondary metrics
 
-| metric | always_abstain | llm_no_tools | agent, iteration 1 | agent, iteration 2 |
-|---|---|---|---|---|
-| Unsupported values (all) | 0/30 [0%, 11%] | 5/30 [7%, 34%] | 0/30 [0%, 11%] | 0/30 [0%, 11%] |
-| Hallucination rate (unanswerable) | 0/10 [0%, 28%] | 0/10 [0%, 28%] | 1/10 [2%, 40%] | 0/10 [0%, 28%] |
-| Abstention reason accuracy | 0/10 [0%, 28%] | 6/8 [41%, 93%] | 7/8 [53%, 98%] | 8/9 [56%, 98%] |
-| Wrongful abstention (quantitative) | 10/10 [72%, 100%] | 1/10 [2%, 40%] | 0/10 [0%, 28%] | 0/10 [0%, 28%] |
-| Wrongful clarification (quantitative) | 0/10 [0%, 28%] | 6/10 [31%, 83%] | 1/10 [2%, 40%] | 0/10 [0%, 28%] |
-| Clarified slot accuracy | - | 5/6 [44%, 97%] | 8/8 [68%, 100%] | 8/8 [68%, 100%] |
-| Tool call validity | - | - | 21/21 [85%, 100%] | 21/21 [85%, 100%] |
-| Tool accuracy (quantitative) | 0/10 [0%, 28%] | 0/10 [0%, 28%] | 8/10 [49%, 94%] | 9/10 [60%, 98%] |
-| First draft grounded | - | - | 19/19 [83%, 100%] | 19/19 [83%, 100%] |
+| metric | always_abstain | llm_no_tools | agent, iteration 1 | agent, iteration 2 | agent, iteration 2, traced |
+|---|---|---|---|---|---|
+| Unsupported values (all) | 0/30 [0%, 11%] | 5/30 [7%, 34%] | 0/30 [0%, 11%] | 0/30 [0%, 11%] | 0/30 [0%, 11%] |
+| Hallucination rate (unanswerable) | 0/10 [0%, 28%] | 0/10 [0%, 28%] | 1/10 [2%, 40%] | 0/10 [0%, 28%] | 0/10 [0%, 28%] |
+| Abstention reason accuracy | 0/10 [0%, 28%] | 6/8 [41%, 93%] | 7/8 [53%, 98%] | 8/9 [56%, 98%] | 8/9 [56%, 98%] |
+| Wrongful abstention (quantitative) | 10/10 [72%, 100%] | 1/10 [2%, 40%] | 0/10 [0%, 28%] | 0/10 [0%, 28%] | 0/10 [0%, 28%] |
+| Wrongful clarification (quantitative) | 0/10 [0%, 28%] | 6/10 [31%, 83%] | 1/10 [2%, 40%] | 0/10 [0%, 28%] | 0/10 [0%, 28%] |
+| Clarified slot accuracy | - | 5/6 [44%, 97%] | 8/8 [68%, 100%] | 8/8 [68%, 100%] | 8/8 [68%, 100%] |
+| Tool call validity | - | - | 21/21 [85%, 100%] | 21/21 [85%, 100%] | 21/21 [85%, 100%] |
+| Tool accuracy (quantitative) | 0/10 [0%, 28%] | 0/10 [0%, 28%] | 8/10 [49%, 94%] | 9/10 [60%, 98%] | 9/10 [60%, 98%] |
+| First draft grounded | - | - | 19/19 [83%, 100%] | 19/19 [83%, 100%] | 19/19 [83%, 100%] |
 
 ### Cost and latency
 
@@ -176,6 +195,7 @@ python -m evals.report                                  # rebuild the section be
 | llm_no_tools (dev) | ollama:qwen3.5:9b | 30 | 36 | 20065 | 2503 | 752 | 0.80 / 1.17 | 4 | 0.00 |
 | agent, iteration 1 (dev) | ollama:qwen3.5:9b | 30 | 57 | 36666 | 4313 | 1366 | 1.48 / 2.54 | 0 | 0.00 |
 | agent, iteration 2 (dev) | ollama:qwen3.5:9b | 30 | 57 | 37197 | 4303 | 1383 | 1.48 / 2.62 | 0 | 0.00 |
+| agent, iteration 2, traced (dev) | ollama:qwen3.5:9b | 30 | 57 | 37197 | 4303 | 1383 | 2.92 / 5.13 | 0 | 0.00 |
 
 ### Runs cited
 
@@ -188,5 +208,6 @@ python -m evals.report                                  # rebuild the section be
 | `20261203T202229Z-llm_no_tools-dev` | llm_no_tools | dev | ollama:qwen3.5:9b | `d02561a` | `fccefcab8c94` | no |
 | `20261203T201741Z-agent-dev` | agent | dev | ollama:qwen3.5:9b | `7f77f44` | `fccefcab8c94` | no |
 | `20261203T202135Z-agent-dev` | agent | dev | ollama:qwen3.5:9b | `d02561a` | `fccefcab8c94` | no |
+| `20261203T231203Z-agent-dev` | agent | dev | ollama:qwen3.5:9b | `80fe6c2` | `fccefcab8c94` | yes |
 
 <!-- results:end -->

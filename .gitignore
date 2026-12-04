@@ -25,6 +25,7 @@ evals/runs/*
 !evals/runs/20261203T202229Z-llm_no_tools-dev/
 !evals/runs/20261203T201741Z-agent-dev/
 !evals/runs/20261203T202135Z-agent-dev/
+!evals/runs/20261203T231203Z-agent-dev/
 
 # Raw video and anything derived that can identify a person. Never committed.
 data/raw/

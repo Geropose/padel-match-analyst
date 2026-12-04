@@ -265,11 +265,12 @@ contra una verdad exacta); interpolar huecos (inventa recorrido, D-10).
 Trabajo grupal, cuatro autores, "all rights reserved". El tracking se escribe
 de nuevo a partir de la documentación de Ultralytics.
 
-## D-21 · Gradio para la demo — **Propuesta** (se confirma en la fase 5)
+## D-21 · Gradio para la demo — **Aceptada** (2026-12-04, fase 5)
 
 Nativo en Hugging Face Spaces, tiene un componente de chat y botones simples
 para aprobar / editar / rechazar. **Descartado:** Streamlit (su modelo de
 re-ejecución complica manejar el estado al reanudar después de un interrupt).
+Versión: Gradio 6.33 (Apache-2.0), en el extra `demo`.
 
 ## D-23 · Redacción de las 60 preguntas: aprobada provisoriamente — **Aceptada** (2026-12-03)
 
@@ -325,3 +326,61 @@ del estado del agente (`checkpoint_serde()`, `allowed_msgpack_modules`):
 LangGraph 1.2 avisa que deserializar tipos no registrados se va a bloquear, y
 un checkpoint no debería poder instanciar clases arbitrarias. Los tests del
 grafo corren con `LANGGRAPH_STRICT_MSGPACK=true`.
+
+## D-27 · La demo pública usa Gemini Flash; los números del eval son de qwen3.5:9b — **Aceptada** (2026-12-04, fase 5)
+
+**Contexto.** El eval se midió con `ollama:qwen3.5:9b`. Un Space gratuito de
+Hugging Face corre en CPU y no puede servir un modelo de 9B a una velocidad
+usable.
+**Decisión.** El Space usa un modelo Flash de Gemini en el tier gratuito
+(D-03), elegido por configuración (`PADEL_LLM_PROVIDER=gemini`,
+`PADEL_LLM_MODEL`) y con la clave del dueño como secret del Space. Se corre
+**dev** una vez con ese modelo para comprobar que el agente se comporta; ese
+resultado se reporta como dev y no reemplaza los números de test, que siguen
+siendo de qwen3.5:9b. La demo dice qué modelo usa.
+**Aviso de privacidad.** En el tier gratuito, Google puede usar los pedidos
+para mejorar sus productos (página de precios, columna "Used to improve our
+products"). La demo lo avisa antes de la primera pregunta y no pide datos
+personales: los jugadores son A, B, C y D de partidos sintéticos.
+**Descartadas.** Respuestas pregrabadas (ya no es un agente en vivo); solo
+local (recorte 1 de SCOPE, se deja como plan B).
+
+## D-28 · Límite de uso: por sesión y global por día — **Aceptada** (2026-12-04, fase 5)
+
+**Decisión.** Cada mensaje que llega al modelo (una pregunta nueva o la
+respuesta a una aclaración) consume uno de dos cupos: **10 por sesión del
+navegador** y un **tope global diario** (por defecto 100, configurable con
+`PADEL_DEMO_DAILY_LIMIT`), contados en memoria y reiniciados a la medianoche
+UTC. Aprobar o rechazar una recomendación no llama al modelo y no consume
+cupo. Los eventos corren de a uno (`concurrency_limit=1`). Los mensajes de
+límite son fijos, en español, y viven en el código de la demo.
+**Por qué.** El tope diario protege la cuota gratuita del proyecto de Google
+(los límites del tier gratuito se ven en AI Studio y cambian; por eso es
+configuración). El cupo por sesión evita que una sola persona gaste el tope
+de todos. Un reinicio del Space pone los contadores en cero: es aceptable para
+una demo.
+**Descartadas.** Solo tope diario (una persona lo agota); contar por IP (en
+Spaces llega por un proxy, es poco confiable y es un dato personal).
+
+## D-29 · El Space se arma con un script; el dueño hace el push — **Aceptada** (2026-12-04, fase 5)
+
+**Decisión.** `scripts/build_space.py` arma `.cache/space/` con el paquete
+(`src/padel_analyst`), los partidos sintéticos, `data/drills.yaml`, un
+`app.py` mínimo, `requirements.txt` y el README del Space (cabecera YAML de
+Spaces). El dueño crea el Space y hace el push de esa carpeta. No depende de
+que el repo de GitHub sea público, y el Space nunca recibe datos que no estén
+en el repo (ni video ni `data/raw/`).
+**Licencia.** AGPL-3.0 §13 pide ofrecer el código fuente a quien usa el
+programa por red: la demo muestra el enlace al repo.
+**Descartada.** Instalar el paquete en el Space desde GitHub (exige el repo
+público, o sea, esperar a la fase 6).
+
+## D-30 · Estado de la demo en memoria — **Aceptada** (2026-12-04, fase 5)
+
+**Decisión.** La demo usa `InMemorySaver` para los hilos y un
+`RecommendationStore` SQLite en memoria para las recomendaciones aprobadas. Un
+Space gratuito pierde el disco al reiniciar, así que un archivo no agrega
+nada, y se evita la dependencia `langgraph-checkpoint-sqlite`. ARCHITECTURE §7
+se actualiza en consecuencia.
+**Descartada.** `SqliteSaver` en `.cache/` (lo que decía ARCHITECTURE: suma
+una dependencia y solo sobrevive reinicios locales).

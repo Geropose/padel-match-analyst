@@ -3,11 +3,12 @@
     agent -> tools -> metrics -> schema, court
     ingest -> schema, court        (nothing in the core imports ingest)
     demo -> agent, tools, store    (gradio only here)
-    evals -> agent, tools, metrics
+    evals -> agent, tools, metrics, schema, store   (never ingest)
 
 Checked statically with ``ast`` on every module under ``src/padel_analyst``
 and ``evals/``, so a forbidden import fails CI even if no test executes that
-code path. A new module must be added to ``ALLOWED`` on purpose.
+code path. Relative imports are refused, since the rule reads absolute names.
+A new module must be added to ``ALLOWED`` on purpose.
 """
 
 import ast
@@ -62,7 +63,9 @@ def _imports(tree: ast.Module) -> list[tuple[str, bool]]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             names = [alias.name for alias in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+        elif isinstance(node, ast.ImportFrom) and node.level > 0:  # from ..ingest import x
+            names = ["." * node.level + (node.module or "")]
+        elif isinstance(node, ast.ImportFrom) and node.module:
             names = [node.module]
             if node.module == PACKAGE:  # from padel_analyst import metrics
                 names = [f"{PACKAGE}.{alias.name}" for alias in node.names]
@@ -89,6 +92,7 @@ def test_imports_respect_the_layers(path: Path) -> None:
     layer = _layer(path)
     tree = ast.parse(path.read_text(encoding="utf-8"))
     for name, top_level in _imports(tree):
+        assert not name.startswith("."), f"use an absolute import, the layer rule reads it ({name})"
         root = name.split(".")[0]
         if root == PACKAGE:
             target = name.split(".")[1] if "." in name else ""
@@ -112,3 +116,9 @@ def test_the_rule_catches_violations() -> None:
     assert "ingest" not in ALLOWED["metrics"] | ALLOWED["tools"] | ALLOWED["agent"]
     assert "ingest" not in ALLOWED["evals"]
     assert _is_llm_package("langchain_ollama") and not _is_llm_package("pandas")
+
+
+def test_relative_imports_are_reported() -> None:
+    """REVISION.md #18: ``from ..ingest import x`` must not slip past the checker."""
+    tree = ast.parse("from ..ingest import assign\nfrom . import graph\n")
+    assert _imports(tree) == [("..ingest", True), (".", True)]

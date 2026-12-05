@@ -24,7 +24,7 @@ Design references: `docs/SCOPE.md`, `docs/ARCHITECTURE.md`,
 ```
 agent → tools → metrics → schema, court
 ingest → schema, court          (nothing in core imports ingest)
-evals → agent, tools, metrics
+evals → agent, tools, metrics, schema, store   (never ingest)
 ```
 
 - `metrics.py` and `tools.py` are pure: no I/O beyond loading a match, no LLM,

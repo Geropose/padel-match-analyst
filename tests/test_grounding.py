@@ -46,6 +46,39 @@ def test_display_values_use_the_prompted_rounding() -> None:
     assert evidence_line(pair).startswith("[E2] pareja 1, separación promedio")
 
 
+LOWER_BOUND = "(visible el 70 % del tramo: el valor real puede ser mayor)"
+
+
+@pytest.mark.parametrize(
+    ("evidence", "suffix"),
+    [
+        (ev("E1", "distance", 1680.0, "m", coverage=0.7), f"1680,0 m {LOWER_BOUND}"),
+        (ev("E1", "zone_seconds:net", 300.0, "s", coverage=0.7), f"(300 s) {LOWER_BOUND}"),
+        (ev("E1", "net_seconds", 300.0, "s", coverage=0.7), f"(300 s) {LOWER_BOUND}"),
+        (
+            ev("E1", "zone_fraction:net", 0.4, "fraction", coverage=0.7),
+            "40 % (visible el 70 % del tramo)",
+        ),
+        (ev("E1", "max_speed", 5.0, "m/s", coverage=0.7), "5,00 m/s (visible el 70 % del tramo)"),
+        (ev("E1", "distance", 2400.0, "m"), "2400,0 m"),  # full coverage: no note
+        (ev("E1", "coverage", 0.7, "fraction", coverage=0.7), ": 70 %"),  # the value already is it
+    ],
+)
+def test_evidence_line_shows_partial_coverage(evidence: Evidence, suffix: str) -> None:
+    """REVISION.md #10: with partial coverage a cumulative value only counts what was seen."""
+    assert evidence_line(evidence).endswith(suffix)
+
+
+def test_a_draft_may_repeat_the_coverage() -> None:
+    dist = ev("E1", "distance", 1680.0, "m", coverage=0.7)
+    assert verify_draft(
+        "A corrió al menos 1680,0 m [E1]; se lo vio el 70 % del tramo.", [dist]
+    ).passed
+    assert not verify_draft(
+        "A corrió 1680,0 m [E1]; se lo vio el 70 % del tramo.", [ev("E1", "distance", 1680.0, "m")]
+    ).passed
+
+
 def test_numbers_in_ignores_citation_ids() -> None:
     assert numbers_in("A corrió 2400,0 m [E1] y 3.5 m/s [E12]") == ["2400,0", "3.5"]
 

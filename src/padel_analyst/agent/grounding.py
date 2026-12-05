@@ -2,8 +2,9 @@
 
 The draft is free text from the LLM; ``verify_draft`` checks it with code:
 every number must be an evidence value in the same unit, at the rounding the
-prompt asks for, or a time reference (a minute of the window, its length, a
-segment number); and every ``[E#]`` citation must exist. Numbers the user typed
+prompt asks for, the partial coverage an evidence line shows, or a time
+reference (a minute of the window, its length, a segment number); and every
+``[E#]`` citation must exist. Numbers the user typed
 are not evidence. If the model fails twice, ``fallback_text`` builds the answer
 from the evidence alone.
 
@@ -93,13 +94,37 @@ def describe_window(start_s: float, end_s: float) -> str:
     return _comma(f"minutos {start_s / 60:g} a {end_s / 60:g}")
 
 
+def _is_cumulative(metric: str) -> bool:
+    """Metrics that add up over visible time (metres, seconds in a zone)."""
+    return metric == "distance" or "_seconds" in metric
+
+
+def coverage_note(e: Evidence) -> str:
+    """``(visible el 70 % del tramo...)`` when the player was not always visible, else ``""``.
+
+    Coverage is the fraction 0-1 of the window's samples where the player was
+    tracked. A cumulative value (distance, seconds in a zone) only counts that
+    part, so it is a lower bound of the real one; fractions and speeds are not.
+    """
+    if e.coverage >= 1.0 or e.metric == "coverage":
+        return ""
+    seen = f"visible el {e.coverage * 100:.0f} % del tramo"
+    return f"({seen}: el valor real puede ser mayor)" if _is_cumulative(e.metric) else f"({seen})"
+
+
 def evidence_line(e: Evidence) -> str:
-    """One evidence item as the draft prompt shows it, e.g. ``[E1] C, distancia ...: 2400,0 m``."""
+    """One evidence item as the draft prompt and the demo show it.
+
+    E.g. ``[E1] C, distancia ...: 2400,0 m``, followed by :func:`coverage_note`
+    when the player was not visible the whole window.
+    """
     who = e.player or (f"pareja {e.team}" if e.team else "partido")
-    return (
+    line = (
         f"[{e.evidence_id}] {who}, {describe_metric(e.metric)}, "
         f"{describe_window(e.start_s, e.end_s)}: {display_value(e.value, e.unit)}"
     )
+    note = coverage_note(e)
+    return f"{line} {note}" if note else line
 
 
 def _unit_class(written: str | None) -> str | None:
@@ -136,6 +161,8 @@ def _allowed(
             allowed.append(("m/s", v, _ROUNDING["m/s"]))
         for minute in (e.start_s / 60, e.end_s / 60, (e.end_s - e.start_s) / 60):
             allowed += [(None, minute, _TIME_REF_EPS), ("min", minute, _TIME_REF_EPS)]
+        if coverage_note(e):  # the evidence line shows it, so the draft may repeat it
+            allowed.append(("%", e.coverage * 100, _ROUNDING["%"]))
     allowed += [(None, float(r), _TIME_REF_EPS) for r in time_refs]
     return allowed
 

@@ -65,6 +65,14 @@ def test_update_readme_replaces_only_its_block(tmp_path: Path) -> None:
     assert report.update_readme(path) is False  # idempotent
 
 
+def test_sha_map_covers_every_cited_run() -> None:
+    rows = (ROOT / "evals" / "sha_map.csv").read_text(encoding="utf-8").splitlines()[1:]
+    old_shas = [row.split(",")[0] for row in rows]
+    for run_id in CITED:
+        sha = report.load_run(run_id)["summary"]["run"]["git_sha"]
+        assert any(old.startswith(sha) for old in old_shas), run_id
+
+
 def test_committed_readme_is_up_to_date() -> None:
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     assert report.render_readme() in text

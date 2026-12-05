@@ -7,6 +7,8 @@ test.
 - Corrida: `20261203T231203Z-agent-dev` (dev, `ollama:qwen3.5:9b`, git
   `80fe6c2`, con tracing). Desde la iteración 2 (`d02561a`) no cambiaron
   prompts, grafo, planificación ni verificación: solo se agregó el tracing.
+  Los hashes son los registrados en la corrida; `evals/sha_map.csv` da el
+  commit equivalente en el historial publicado.
   Dio las mismas métricas y los mismos tokens que la iteración 2.
 - Pregunta: `q-quant-017`, subtipo `resolvable_reference`, partido
   `synthetic-01`.

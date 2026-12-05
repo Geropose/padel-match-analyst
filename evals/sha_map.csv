@@ -1,0 +1,48 @@
+old_sha,new_sha,subject
+c12322b943a2dcee3c969939fee6cee658873ee7,3da1df28e06999593b1164c3667ea04838bc4442,chore: license under AGPL-3.0
+ffd21aeafade5a32c6224f6e8d7c820509351fe4,6b4c57759aaaab399f177c9deead7d915304ea6e,"docs: phase 0 scope, architecture, eval plan and decisions"
+39ccd83938203e2029cd0f154fa19f0b031e039e,25a8837efdb1e93013c8aa4b480a3b1873327d82,"docs: close D-19, Creative Commons YouTube video as real source"
+96d4cdc7d8a7b3a21b1c42d3a84dc62686c85947,ddba06c3b0d7c1b068a05c332d10d03f3d68be5d,"chore: project skeleton, ruff, pytest, CI"
+f267512cc9a0f4b45f5399c5cb46bfd9ad0df66e,bf3854fb80ed5b88e2ceaa4318414e61c59a1ab7,feat(court): court geometry and zone classification
+450568ddc432d9ffc8b878a0ba52b4ad1046020d,7878e3dd5d7e3ab5f6b1ea5e5a532c8b17268126,feat(schema): event table and match metadata validation
+6f23742b1b34818b2d51f5d4ecddae4f7d5f35e8,65eb6d1f29903169ec226e353aa3db406d1565c7,feat(synthetic): generator with known-by-construction metrics
+aef48060dd378995056b9b9b222449afa351fd51,99a7ed727f48bb68d4b7572e00bed5b7105e0dfa,feat(metrics): distance and coverage
+58da5c53b5a616e08206533387beeb522f81e06a,7bd9a8254f5ef07909dc63f6f05aae1f8a99574d,feat(metrics): zone occupancy
+597e3acfb01f9ad64d6478f05c439af25c1b5132,83d95af0945e7c4884647d5c978a2b6227f62600,"feat(metrics): speed, partner spacing, ranking"
+613a5dc049d9c0b7979396b3b070d240162f313b,a2ae061da54a4e98be694c8ab67aae1cb41d3a9e,feat(tools): typed tool contracts returning evidence
+8151d247f8c40084e7e07e5fe4661f32066fdac3,675775bd09becc7d7030ed6ba609b08e7e05d1d0,feat(ingest): numpy homography
+8458d29db0c0b2aceb2e278f7911a2e50074908f,952daf6dc3b25de70870b0396150a6cd68f5104b,feat(ingest): track-to-player assignment
+5dc071909ad2ab55aef53427a5c12e03cf63a7b7,a3f517c5a58840ccdacf0d64979db1d1cf9e7c23,feat(ingest): video pipeline and run scripts
+1de4df644d9c7b0875d551cd7b5362ddcf8ca6c0,bcbb8ae1790b06eb1a655552a9b985dadabaa0ec,chore(data): commit synthetic-01..03
+66d10d579ce88c8552f0cfd231a623f13e295c5d,a3c2ece260ac2e29276cc24f2880dd416f7f9c36,feat(data): make_synthetic script with regeneration check
+31251642e1a005b4755505c0e2ed14693a2f157d,9376f6edf307733ac87942bed7f3c36da8db7a83,test: layer import rule
+25caa7dad45aa1eed336f5b978e785b00ed1fe2e,b198c5d31c953f49b2eca7f2d8076eef8186d062,feat(evals): 60 question specs and computed eval set
+65474a002cf12f01caac1f0bafe0f076d2fec094,5a3e424ab64dad3d2cad357c39fbd250639102a2,feat(agent): model provider layer and shared prompt rules
+77491b30b92174b9dde03dd0c81f455ab2ee1100,7c549510d3c4b350e83727d25ce91f7b38420dcb,feat(evals): harness interface and scoring with Wilson intervals
+f92310e0281edec9c159895847ca992844d0f907,a5bd07ae72f0171ecc5208fdbb825dfd4b37adc3,"feat(evals): always_abstain and llm_no_tools baselines, run script"
+99f28aaa81d9605bff4a6747aff3362e9c3497ea,e5ffadbda42b094df7a22db5af249f520fbd3b57,"docs: eval plan matches the implemented builder, Turn and scoring"
+9f2c6f59fe8ada519345f780606344542fcd3328,2ca3a1a616e241c7dea9ff3b588cac1f41c82e5e,"docs: D-23, question wording approved provisionally"
+0bd5b419cefbb427da5ad48c4b66d60c0344580b,9473bd8a4fa38348cea2ff3d4e034f1fdfd288d9,feat(evals): unsupported-values metric
+a8b86cbd386e7e5c824b2323bf96ef6f61504e68,4f096537aea4dc955cbf785527592942679441bc,feat(evals): rescore a saved run without calling the system
+f5241978f66a0786a74bcd10dfd5aadfc401a54d,0921308a80551ea40cc4300b0d2569cd2b7af8dc,"feat(agent): state, fixed messages, deterministic routing and grounding"
+7f77f449f8043245f3dfec09d3e39cbc76fb98bd,f84567ae91f6e380264d73ed8e9d492466f9d2b1,feat(agent): LangGraph agent with clarify and review interrupts
+d02561ab4ef469b301da7ad658f839ddcc0d17e0,d1b806014005dc367a299640acf6ebd62fa3589d,fix(agent): remove eval wording from prompts; dev iteration 2
+436983533a9d486129507cd89e93b1779dd0ecd1,de0a86d7f189ca6f8da0667bacaf1b84da3e1c3f,"docs: D-23 update, test runs on eval set v1"
+ad2e7d7f56f0c8be72e519876aec2ead63073aae,96b13c534ff4ad21ab4963d83c781cd87efe595d,docs: move the D-23 update under D-23
+a79e5e6007ec6eda7d173c2a1ca30042a7a7fe3f,f982420819958ef39a7b78b3a8856dde3825a522,feat(agent): optional Langfuse tracing of every graph node
+c676b1c5a7cf4c52a86c072997784d98d33e7d1c,0d12d129f949743d4c68490cd7770ce8209a7cb2,"feat(evals): tag eval traces with git sha, run id, system, split, model"
+93b51e8f8637a02bd96c3a9a1cb280ce4140239d,7a8d93f081c5d39acc22359a48e51c4f7bb3bb0c,chore: .env.example with variable names only
+fba019d63ec1ad5ab77999b6ff45be37a20bb732,7b8b91e67f92d9cbd6f8259b1f5ef3ff441cffd4,chore(evals): commit the seven runs cited in RESULTS.md
+80fe6c24fb5e1df235c4923eb9cd73c52a59fdbb,9440537853dbb84c8ad095d9dda5ec8652ae029a,docs: RESULTS.md with tables generated from the cited runs
+80163e66c4cbb7f418c19af14a539a8b788fb39b,ce926c03588944e8a4915a4b8af2a5d388c2485b,docs: debugging case for q-quant-017 traced in Langfuse
+a19988a88e7437354315f9e22b21d16aa94ebfc4,f2f628d9e119d40b169ac6c862781910f97c43c4,docs(results): cite the traced dev run and add an Observability section
+9583ed823af118ebb4efe14aaf7be27026da6efb,b2ebca4f185e153b2a9f1687ddce992e2d1a87d9,docs(decisions): accept Gradio and record the demo decisions D-27 to D-30
+fa9be9fe07c51e19a8e62dce7d252278636cf3b6,8224cbad1be58b77f23da782653eef084fbce286,feat(demo): Gradio chat over the agent with review buttons and usage limits
+fe37bc4244ac8912c24935e1b29c75f4019774f2,5702dd7058816d2c2b53b86562130006c90e58c7,feat(scripts): assemble the Hugging Face Space folder
+dd4d9a141459900d54246a9ec6c268293114ffc7,00169f55af55ae66b3f991cbedd29636a4fe1101,docs: demo guide with Space deployment steps and the GIF script
+e1b411f9081c80ecd42033b1f03badbdb75feb81,7406f33214026977aac350ad20308ac7f3681914,docs(decisions): show the demo locally and drop the public Space (D-31)
+50cb1ccb1b62a825e31fe7184de2b434c69a090c,2fef1c90b5c318fc671f28ba2aab737cfe0055fc,docs(demo): add the recorded demo GIF
+91ddfa8aeaf89268c06358fb7141e398ecf59570,3af25a35bbcebf78b150a21b590ec0d9c8104099,"docs(decisions): accept the proposed decisions and record D-32, D-33"
+9566bf9bf2975148f15295bc1dc32d8c0c9ef74b,aae0ac1b17115a3bb8f909d45c1af155ff51f4a0,docs(readme): English README with a generated results block
+e8dffa81cb436058fce0b793390ec56c69932392,e97eb3e9250d8325244b557293312f6d29722d38,docs: publication checklist with the history checks and owner steps
+20827d0fa9ba70ae48139bde8b0ef8c40dfe679f,acae09df2cb4d2451a66c84c1d88eca90e63c446,docs(data): the owner validated the drill catalogue

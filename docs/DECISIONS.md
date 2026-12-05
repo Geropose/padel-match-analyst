@@ -6,7 +6,8 @@ alternativas descartadas y por qué. Estado: **Aceptada**, **Propuesta**
 
 ## Decisiones abiertas
 
-Ninguna al cierre de la fase 0.
+Ninguna al cierre de la fase 0. Ninguna al inicio de la fase 6: las propuestas
+que quedaban se aceptaron en bloque el 2026-12-05.
 
 ---
 
@@ -121,7 +122,7 @@ Cuatro pares de puntos → DLT → sistema lineal de 8×8. ~20 líneas, testeabl
 con una matriz conocida, explicable en una entrevista. **Descartada:**
 `cv2.findHomography` (funciona, pero mete OpenCV en el núcleo y esconde la matemática).
 
-## D-10 · Sin interpolación, umbral de cobertura 0,5 — **Propuesta**
+## D-10 · Sin interpolación, umbral de cobertura 0,5 — **Aceptada** (2026-12-05)
 
 Los huecos quedan como huecos. Una métrica sobre una ventana con menos del
 50 % de muestras visibles devuelve `insufficient_coverage` y el agente se
@@ -129,13 +130,13 @@ abstiene. Interpolar produciría un número para un tiempo que el tracker no
 vio. El 0,5 es arbitrario y está documentado; el caso de cobertura baja de
 `synthetic-03` queda bien por debajo (40 %).
 
-## D-11 · Muestreo a 10 Hz — **Propuesta**
+## D-11 · Muestreo a 10 Hz — **Aceptada** (2026-12-05)
 
 En pádel el movimiento va de caminar a sprint (≤ ~7 m/s). A 10 Hz un paso es
 ≤ 0,7 m, suficiente para distancia y zonas, y los archivos quedan chicos.
 **Descartado:** los fps nativos (3 veces más filas, más ruido en la velocidad por paso).
 
-## D-12 · Velocidad = media móvil de 1 s; saltos > 8 m/s descartados — **Propuesta**
+## D-12 · Velocidad = media móvil de 1 s; saltos > 8 m/s descartados — **Aceptada** (2026-12-05)
 
 Un máximo cuadro a cuadro está dominado por el ruido de la detección. El
 máximo de una media móvil de 1 s es estable y sigue siendo exacto en tramos
@@ -151,14 +152,16 @@ cambios de ID cuando los jugadores se crucen; `assign.py` los maneja con la
 mitad de cancha y la última posición, más barato y más explicable que ReID
 para 4 jugadores.
 
-## D-14 · YOLO26n como detector — **Propuesta**
+## D-14 · YOLO26n como detector — **Aceptada** (2026-12-05)
 
 Modelo por defecto actual de Ultralytics (documentación del 2026-12-03). La
 versión nano alcanza para 4 personas grandes con cámara fija y corre en CPU
 para una ingesta única. Se revisa con el video real: los jugadores del lado
 lejano, detrás del vidrio, pueden necesitar la versión `s`.
+**Al aceptarla (2026-12-05).** No se validó sobre un video real: la ingesta
+se testeó con detecciones simuladas (SCOPE, ítem 4).
 
-## D-15 · Empaquetado: `pyproject.toml`, layout src, extras, pip — **Propuesta**
+## D-15 · Empaquetado: `pyproject.toml`, layout src, extras, pip — **Aceptada** (2026-12-05)
 
 Extras: `agent`, `obs`, `video`, `demo`, `dev`. El CI instala todo menos
 `video`. `uv` no está instalado en esta máquina; pip + `requirements-lock.txt`
@@ -238,7 +241,7 @@ repo prefiere no depender de ellos).
 
 Si no se consigue video, se aplica el recorte 2 de SCOPE.md.
 
-## D-22 · Suavizado de 0,5 s y tramos continuos para distancia y velocidad — **Propuesta** (fase 1)
+## D-22 · Suavizado de 0,5 s y tramos continuos para distancia y velocidad — **Aceptada** (2026-12-05, propuesta en fase 1)
 
 **Contexto.** Sumar la distancia cruda entre muestras convierte el temblor de
 la detección en metros: un jugador quieto con 5 cm de ruido "recorre"
@@ -291,7 +294,7 @@ con `eval_set_version: 1` sin la revisión previa de redacción. Si la revisión
 cambia preguntas, sube a la versión 2 y test se corre de nuevo; los números de
 v1 quedan citados con su versión y hash, no comparables con v2.
 
-## D-24 · Salida estructurada nativa y modelo guionado propio — **Propuesta** (fase 3)
+## D-24 · Salida estructurada nativa y modelo guionado propio — **Aceptada** (2026-12-05, propuesta en fase 3)
 
 **Decisión.** `interpret` y `draft_recommendation` piden el objeto con
 `with_structured_output(schema, include_raw=True)` (método `json_schema`, el
@@ -305,7 +308,7 @@ responde en orden y soporta tanto `invoke` como `with_structured_output`.
 línea de base: más simple, pero sin decodificación restringida);
 `GenericFakeChatModel` de LangChain (no implementa salida estructurada).
 
-## D-25 · Recomendación: el LLM elige el foco dentro del catálogo; el humano decide — **Propuesta** (fase 3)
+## D-25 · Recomendación: el LLM elige el foco dentro del catálogo; el humano decide — **Aceptada** (2026-12-05, propuesta en fase 3)
 
 **Decisión.** Con el perfil del jugador (zonas, distancia, velocidad media y
 máxima, separación con su compañero) y el catálogo completo de
@@ -412,3 +415,26 @@ portfolio, y Google solo alerta por presupuesto, no corta); el tier gratuito
 con un tope de 6 mensajes por día (la demo se agota enseguida); otro
 proveedor con API gratuita (los tiers gratuitos tienen límites parecidos y
 suma una dependencia).
+
+## D-32 · El eval v2 va después de publicar — **Aceptada** (2026-12-05, fase 6)
+
+**Contexto.** Las fallas del agente en test tienen tres causas de
+interpretación (pareja no resuelta, tiempo vago leído como ventana concreta,
+`other_match` aplicado de más; RESULTS.md, *Findings*). Arreglarlas cambia los
+prompts, y eso pasa el eval a v2 y obliga a correr test otra vez.
+**Decisión.** Se publica v1 tal como salió: las tres causas quedan en
+RESULTS.md como limitaciones conocidas. El v2 es trabajo posterior.
+**Por qué.** Mostrar test sin retoques es parte de lo que el repo quiere
+probar. Corregir antes de publicar no cambia esa regla, pero suma una
+iteración y una corrida de test a una fase que es de documentación.
+**Descartada.** Iterar en dev y correr test v2 antes del push.
+
+## D-33 · Los números del README los escribe `evals/report.py` — **Aceptada** (2026-12-05, fase 6)
+
+**Decisión.** `python -m evals.report` escribe la tabla principal del README
+entre dos marcadores HTML, con los mismos datos y run ids que RESULTS.md. Un
+test falla si el bloque del README no coincide con lo que genera el script.
+**Por qué.** CONTRIBUTING.md pide que cada número publicado salga de un script con
+su run id. El README es lo primero que lee alguien, así que conviene que
+muestre resultados, pero no puede tener números escritos a mano.
+**Descartada.** Un README sin números, solo con un enlace a RESULTS.md.

@@ -2,9 +2,11 @@
 
 An agent that answers questions about a padel match using **only** what can be
 computed from the players' positions on court. Every number in an answer comes
-from a deterministic tool and is cited as evidence. When the data cannot answer,
-the agent abstains; when the question is ambiguous, it asks. The evaluation set
-was written before the agent existed.
+from a deterministic tool, is cited as evidence and is checked by code before
+the answer is shown. Training recommendations are the exception: their text is
+not checked by code, and a person approves it before it is saved. When the data
+cannot answer, the agent abstains; when the question is ambiguous, it asks. The
+evaluation set was written before the agent existed.
 
 ![Demo: a quantitative answer with evidence, a clarification, an abstention and an approved recommendation](docs/img/demo.gif)
 
@@ -17,13 +19,18 @@ shortened; answers are not edited ([how it was recorded](docs/DEMO.md)).*
   tool's evidence, never from the model's draft. A verifier checks every number
   and `[E#]` citation in the draft; a draft that fails twice is replaced by a
   deterministic template.
-- **Abstention and clarification as code.** Routing decides when to abstain or
-  ask, and the user-facing messages are fixed strings
+- **Abstention and clarification decided by code, from the model's reading.**
+  The model in `interpret` fills a typed `ParsedQuestion`, including whether
+  positions can answer the question at all (ball, score, identity, other
+  matches) and why not. Code routes on that reading: it asks when a player,
+  window, zone or statistic is missing, and it refuses low coverage and
+  unknown matches on its own. The user-facing messages are fixed strings
   ([`agent/messages.py`](src/padel_analyst/agent/messages.py)), not prompt
   instructions.
 - **Human in the loop.** Training recommendations pause the graph
   (LangGraph `interrupt`) until a person approves, edits or rejects them.
-  Nothing is saved without that decision.
+  Nothing is saved without that decision. Their text does not go through the
+  verifier: the human review is the control.
 - **Eval first.** 60 questions generated from specs by a script, split into
   dev and test, scored against two baselines. Iteration happened on dev only;
   test ran once and is reported as it came out.
@@ -135,6 +142,26 @@ Video ingestion needs the `video` extra and is never installed in CI.
 - The questions and the prompts have the same author.
   [`tests/test_prompt_leakage.py`](tests/test_prompt_leakage.py) blocks shared
   wording, but not a shared idea of how players ask.
+- Dev and test share question templates: "¿Cuánto corrió A en el primer
+  set?" is in dev and "¿Cuánto corrió en el primer set?" in test. The
+  iteration 2 rules, written from dev errors, apply directly to test, so test
+  overstates how well the agent handles new phrasings.
+- Whether a question can be answered from positions at all is the model's
+  reading; code refuses only low coverage and unknown matches by itself. A
+  parsing failure in `interpret` becomes an `unresolved_ambiguity`
+  abstention, which counts as correct on an unanswerable question, while the
+  same failure is an error for the baseline. It did not happen in any cited
+  run.
+- The eval scores the answer value, which is copied from the evidence, so
+  *unsupported values* is 0 for the agent by construction. No metric scores
+  the text the user reads against that value, and the verifier does not check
+  which player a number is attributed to.
+- Recommendation text is not verified by code; a person reviews it.
+- Distance and time in a zone count only the time a player is tracked, so
+  with partial coverage they are lower bounds. Below 50 % coverage the agent
+  refuses; above it, the evidence line shows the coverage
+  (`visible el 70 % del tramo: el valor real puede ser mayor`), but the
+  answer text may leave it out.
 - No public hosted demo: the free Gemini tier allows 20 requests per model per
   day, not enough for one ([D-31](docs/DECISIONS.md)). The demo runs locally.
 

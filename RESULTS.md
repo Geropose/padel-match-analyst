@@ -39,16 +39,20 @@ question moves a rate by 10 points, and the intervals of dev and test overlap
 almost entirely. Read a difference of one or two questions as noise, not as
 a trend. Test scoring as well as dev, or slightly better, is consistent with
 no overfitting to dev. With these sample sizes it does not prove anything
-stronger.
+stronger, and dev and test share question templates (see *Known
+limitations*), which weakens it further.
 
 ## Findings
 
-- **The agent never reported a value that its own evidence does not back.**
-  This holds on dev and test (*unsupported values*). The guarantee comes
-  from code, not from the prompt. The answer value is read from the tool's
-  evidence, never from the model's draft. `verify` checks every number and
-  `[E#]` citation of the draft, and a deterministic template replaces a draft
-  that fails twice.
+- **The agent's answer value comes from its evidence by construction.** The
+  value is copied from the tool's evidence, never from the model's draft.
+  *Unsupported values* compares that value with the same evidence, so it is
+  0 for the agent by design; it is not a measured result. It is informative
+  only for `llm_no_tools` (4/30 on test). The text the user reads is checked
+  by `verify`: every number and `[E#]` citation, with a deterministic
+  template replacing a draft that fails twice. But no eval metric scores the
+  text against the value, and `verify` does not check which player a number
+  is attributed to. Recommendation text skips `verify`; a person reviews it.
 - **The baseline without tools invents numbers.** `llm_no_tools` has no
   data. It answered some quantitative and ambiguous questions with made-up
   values, and it never got one right. This is the gap the tools close.
@@ -95,6 +99,28 @@ stronger.
   `tests/test_prompt_leakage.py` blocks shared wording: no quoted example and
   no 4-word run in common. It cannot rule out a shared idea of how players
   ask.
+- **Dev and test share question templates.** The split is stratified by
+  group and subtype, not by template, so some test questions differ from a
+  dev question only in a player, a window or a word. For example, "¿Cuánto
+  corrió A en el primer set?" (q-quant-002, dev) and "¿Cuánto corrió en el
+  primer set?" (q-ambig-001, test). The iteration 2 rules were written from
+  dev errors and apply directly to such test questions, so test overstates
+  how well the agent handles new phrasings.
+- **Abstention depends on the model's reading.** Code refuses on its own
+  only low coverage and unknown matches. Whether a question is about
+  something positions cannot answer (ball, score, identity, other matches),
+  and why, is read by the model in `interpret`; code routes on that reading
+  with fixed messages. A parsing failure in `interpret` becomes an
+  `unresolved_ambiguity` abstention, which scores as correct on an
+  unanswerable question, while the same failure scores as an error for
+  `llm_no_tools`. No cited agent run has such an abstention.
+- **Partial coverage makes cumulative metrics lower bounds.** Distance and
+  time in a zone add up only what was tracked. Fractions and speeds do not
+  have this bias. Below 50 % coverage the tools refuse. Above it, the
+  evidence line shown to the model and in the demo gives the coverage and
+  warns that the real value may be higher, but the answer text may leave it
+  out, and the fallback template does not include it. No question in the
+  cited runs got evidence with partial coverage.
 - **Synthetic data only.** The matches are generated with known-by-
   construction metrics. Real video goes through `ingest/`, whose output
   format is the same, but no real match is in the eval.

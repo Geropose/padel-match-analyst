@@ -60,11 +60,11 @@ def model_spec(provider: str | None = None, model_id: str | None = None) -> Mode
     return ModelSpec(provider, model_id)
 
 
-def get_chat_model(spec: ModelSpec, json_output: bool = False) -> BaseChatModel:
+def get_chat_model(spec: ModelSpec) -> BaseChatModel:
     """A deterministic-as-possible chat model: temperature 0, thinking off on Ollama.
 
-    ``json_output`` asks the provider to constrain the reply to JSON
-    (Ollama ``format="json"``, Gemini ``response_mime_type``).
+    Structured replies are asked per call with :func:`structured`, so the model
+    itself is not constrained to JSON.
     """
     if spec.provider == "ollama":
         from langchain_ollama import ChatOllama
@@ -73,7 +73,6 @@ def get_chat_model(spec: ModelSpec, json_output: bool = False) -> BaseChatModel:
             model=spec.model_id,
             temperature=0,
             reasoning=False,  # short extraction-style replies; thinking only adds latency
-            format="json" if json_output else None,
         )
     if spec.provider == "gemini":
         from langchain_google_genai import ChatGoogleGenerativeAI
@@ -81,7 +80,6 @@ def get_chat_model(spec: ModelSpec, json_output: bool = False) -> BaseChatModel:
         return ChatGoogleGenerativeAI(
             model=spec.model_id,
             temperature=0,
-            response_mime_type="application/json" if json_output else None,
         )
     raise ModelConfigError(f"unknown provider {spec.provider!r}")
 
@@ -119,12 +117,13 @@ def chat(model: BaseChatModel, system: str, turns: list[tuple[str, str]]) -> Cha
 
 @dataclass(frozen=True)
 class StructuredReply:
-    """A parsed object (or ``None`` with ``error``) and the token usage of the call."""
+    """A parsed object (or ``None`` with ``error``), the raw reply text and the token usage."""
 
     parsed: Any
     error: str | None
     input_tokens: int
     output_tokens: int
+    raw_text: str = ""
 
 
 def structured(
@@ -149,4 +148,5 @@ def structured(
         error=None if error is None else str(error),
         input_tokens=int(usage.get("input_tokens", 0)),
         output_tokens=int(usage.get("output_tokens", 0)),
+        raw_text=raw.text if raw is not None else "",
     )

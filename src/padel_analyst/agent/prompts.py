@@ -1,7 +1,9 @@
 """Prompt text shared by the agent and the ``llm_no_tools`` baseline.
 
-The baseline gets these same rules (docs/EVAL-PLAN.md §9), so the only
-difference between it and the agent is access to the data through tools.
+The ``llm_no_tools`` baseline gets the same domain, match context and reading
+rules as the agent's interpret node, plus the action rules the agent applies in
+code (docs/EVAL-PLAN.md §9). The difference left is access to the data through
+tools.
 Prompts are in rioplatense Spanish, like the questions (D-16).
 
 Examples in these prompts must never come from the eval set: a phrase copied
@@ -51,11 +53,6 @@ clarify_slot, abstain_reason. text es lo que lee el usuario, en español \
 rioplatense. Las claves que no correspondan van en null."""
 
 
-def no_tools_system_prompt(match_id: str) -> str:
-    """System prompt of the ``llm_no_tools`` baseline for questions about ``match_id``."""
-    return f"{DOMAIN}\n\nTe preguntan por el partido {match_id}.\n\n{ACTION_RULES}\n\n{JSON_FORMAT}"
-
-
 def match_context(meta: MatchMeta) -> str:
     """Duration, teams and segments of the match, so references can be resolved."""
     segments = ", ".join(
@@ -68,9 +65,12 @@ def match_context(meta: MatchMeta) -> str:
     )
 
 
-INTERPRET_RULES = """\
+INTERPRET_TASK = """\
 Tu tarea es solo entender la pregunta y completar los campos. No respondas la \
-pregunta ni calcules nada.
+pregunta ni calcules nada."""
+
+# How to read a question. The interpret node and the baseline both get it.
+READING_RULES = """\
 - intent: "metric" si pide un número sobre un jugador o una pareja; "ranking" \
 si pregunta quién hizo más o menos de algo; "recommendation" si pide qué \
 debería entrenar o mejorar un jugador; "unsupported" si con posiciones no se \
@@ -107,6 +107,27 @@ partido que no es este, intent es "unsupported" aunque pida una métrica.
 Si la conversación tiene aclaraciones, combiná la pregunta original con las \
 respuestas del usuario."""
 
+INTERPRET_RULES = f"{INTERPRET_TASK}\n{READING_RULES}"
+
+BASELINE_READING = """\
+Para entender la pregunta usá estos criterios. Los nombres de campo (intent, \
+player, metric, ...) son solo para razonar: tu respuesta usa las claves de \
+más abajo."""
+
+
+def no_tools_system_prompt(meta: MatchMeta) -> str:
+    """System prompt of the ``llm_no_tools`` baseline for questions about one match.
+
+    Same domain, match context and reading rules as the interpret node, plus the
+    action rules the agent applies in code. Only the interpret node's "do not
+    answer" line is left out: the baseline has to answer.
+    """
+    return (
+        f"{DOMAIN}\n\n{match_context(meta)}\n\n{BASELINE_READING}\n{READING_RULES}\n\n"
+        f"{ACTION_RULES}\n\n{JSON_FORMAT}"
+    )
+
+
 DRAFT_RULES = """\
 Escribí la respuesta para el usuario, en español rioplatense, en una o dos \
 oraciones. Usá solo los datos de la evidencia, con los números escritos igual \
@@ -120,7 +141,15 @@ del catálogo, por su id. En text explicá el porqué en dos o tres oraciones en
 español rioplatense, citando la evidencia con [E#] y con los números escritos \
 igual que en la evidencia."""
 
-ALL_RULES = (DOMAIN, ACTION_RULES, JSON_FORMAT, INTERPRET_RULES, DRAFT_RULES, RECOMMEND_RULES)
+ALL_RULES = (
+    DOMAIN,
+    ACTION_RULES,
+    JSON_FORMAT,
+    INTERPRET_RULES,
+    BASELINE_READING,
+    DRAFT_RULES,
+    RECOMMEND_RULES,
+)
 
 
 def interpret_system_prompt(meta: MatchMeta) -> str:

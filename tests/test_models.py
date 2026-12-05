@@ -16,6 +16,7 @@ from padel_analyst.agent.models import (
     model_spec,
 )
 from padel_analyst.agent.prompts import no_tools_system_prompt
+from padel_analyst.synthetic import synthetic_02
 
 
 @pytest.fixture(autouse=True)
@@ -45,24 +46,23 @@ def test_gemini_needs_an_explicit_model_and_unknown_providers_fail() -> None:
         get_chat_model(ModelSpec("openai", "x"))
 
 
-def test_ollama_model_is_deterministic_json_without_thinking() -> None:
-    model = get_chat_model(ModelSpec("ollama", "qwen3.5:9b"), json_output=True)
+def test_ollama_model_is_deterministic_without_thinking() -> None:
+    model = get_chat_model(ModelSpec("ollama", "qwen3.5:9b"))
     assert type(model).__name__ == "ChatOllama"
     assert (model.model, model.temperature, model.reasoning, model.format) == (
         "qwen3.5:9b",
         0,
         False,
-        "json",
+        None,
     )
-    assert get_chat_model(ModelSpec("ollama", "qwen3.5:9b")).format is None
 
 
 def test_gemini_model_is_built_from_the_spec(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GOOGLE_API_KEY", "not-a-real-key")
-    model = get_chat_model(ModelSpec("gemini", "some-flash-model"), json_output=True)
+    model = get_chat_model(ModelSpec("gemini", "some-flash-model"))
     assert type(model).__name__ == "ChatGoogleGenerativeAI"
     assert model.temperature == 0
-    assert model.response_mime_type == "application/json"
+    assert model.response_mime_type is None
 
 
 class _Recorder(GenericFakeChatModel):
@@ -92,8 +92,8 @@ def test_chat_without_usage_reports_zero() -> None:
 
 
 def test_no_tools_prompt_carries_rules_and_zone_limits() -> None:
-    prompt = no_tools_system_prompt("synthetic-02")
-    assert "synthetic-02" in prompt
+    prompt = no_tools_system_prompt(synthetic_02().match.meta)
+    assert "Partido synthetic-02" in prompt
     assert "red (menos de 3 m)" in prompt and "fondo (6.95 m o más)" in prompt
     for word in ("insufficient_coverage", "clarify_slot", "JSON"):
         assert word in prompt

@@ -59,7 +59,7 @@ def make_system(name: str, provider: str | None, model: str | None) -> System:
         from padel_analyst.agent.models import get_chat_model, model_spec
 
         spec = model_spec(provider, model)
-        return LlmNoTools(get_chat_model(spec, json_output=True), spec.label)
+        return LlmNoTools(get_chat_model(spec), spec.label)
     if name == "agent":
         from evals.agent_system import AgentSystem
         from padel_analyst.agent.models import get_chat_model, model_spec

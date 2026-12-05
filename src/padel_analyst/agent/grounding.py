@@ -1,9 +1,15 @@
 """Evidence presentation, draft verification and the template fallback.
 
 The draft is free text from the LLM; ``verify_draft`` checks it with code:
-every number must be one the evidence (or the conversation) contains, at the
-rounding the prompt asks for, and every ``[E#]`` citation must exist. If the
-model fails twice, ``fallback_text`` builds the answer from the evidence alone.
+every number must be an evidence value in the same unit, at the rounding the
+prompt asks for, or a time reference (a minute of the window, its length, a
+segment number); and every ``[E#]`` citation must exist. Numbers the user typed
+are not evidence. If the model fails twice, ``fallback_text`` builds the answer
+from the evidence alone.
+
+What it does not check: which player or metric a number is attributed to, and
+whether a number in minutes is a duration or a window edge ("20 minutos" passes
+when the window ends at minute 20).
 """
 
 import re
@@ -14,6 +20,16 @@ from padel_analyst.tools import Evidence
 
 _NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)?")
 _CITATION = re.compile(r"\[(E\d+)\]")
+# A number and the unit written right after it, if any. Longer units first:
+# "m/s" before "min" before "m".
+_QUANTITY = re.compile(
+    r"(?<![\w.,])(\d+(?:[.,]\d+)?)\s*"
+    r"(km/h|m/s|%|km\b|min(?:uto)?s?\b|seg(?:undo)?s?\b|s\b|m(?:etros?)?\b)?"
+)
+# Unit as written -> unit class used for matching. Anything absent (km, km/h)
+# matches no evidence. ``None`` is a bare number.
+_UNIT_CLASS = {"m/s": "m/s", "%": "%", "s": "s", "m": "m"}
+_TIME_REF_EPS = 1e-9
 
 # Accepted distance between a number in the text and an evidence value, per
 # display form. Half of the last displayed digit, so correct rounding passes.
@@ -35,6 +51,9 @@ _LABELS = {
     "net_fraction": "fracción del tiempo en la red",
     "middle_fraction": "fracción del tiempo en el medio",
     "back_fraction": "fracción del tiempo en el fondo",
+    "net_seconds": "tiempo en la red",
+    "middle_seconds": "tiempo en el medio",
+    "back_seconds": "tiempo en el fondo",
 }
 _ZONES = {"net": "la red", "middle": "el medio", "back": "el fondo"}
 
@@ -83,20 +102,41 @@ def evidence_line(e: Evidence) -> str:
     )
 
 
-def _allowed(evidence: Iterable[Evidence]) -> list[tuple[float, float]]:
-    """(value, tolerance) pairs a draft may mention, in every display form."""
-    allowed: list[tuple[float, float]] = []
+def _unit_class(written: str | None) -> str | None:
+    """``"min"`` for min/minuto(s), ``"s"`` for s/segundo(s), ``"m"`` for m/metro(s)..."""
+    if written is None:
+        return None
+    if written.startswith("min"):
+        return "min"
+    if written.startswith("seg"):
+        return "s"
+    if written.startswith("metro"):
+        return "m"
+    return _UNIT_CLASS.get(written, "other")
+
+
+def _allowed(
+    evidence: Iterable[Evidence], time_refs: Iterable[float]
+) -> list[tuple[str | None, float, float]]:
+    """(unit class, value, tolerance) triples a draft may mention.
+
+    Evidence values in every display form; the edges and the length of each
+    window, in minutes, bare or with a minute unit; time references bare.
+    """
+    allowed: list[tuple[str | None, float, float]] = []
     for e in evidence:
         v = e.value
         if e.unit == "m":
-            allowed.append((v, _ROUNDING["m"]))
+            allowed.append(("m", v, _ROUNDING["m"]))
         elif e.unit == "s":
-            allowed += [(v / 60, _ROUNDING["min"]), (v, _ROUNDING["s"])]
+            allowed += [("min", v / 60, _ROUNDING["min"]), ("s", v, _ROUNDING["s"])]
         elif e.unit == "fraction":
-            allowed += [(v * 100, _ROUNDING["%"]), (v, _ROUNDING["fraction"])]
+            allowed += [("%", v * 100, _ROUNDING["%"]), (None, v, _ROUNDING["fraction"])]
         elif e.unit == "m/s":
-            allowed.append((v, _ROUNDING["m/s"]))
-        allowed += [(e.start_s / 60, 1e-9), (e.end_s / 60, 1e-9)]
+            allowed.append(("m/s", v, _ROUNDING["m/s"]))
+        for minute in (e.start_s / 60, e.end_s / 60, (e.end_s - e.start_s) / 60):
+            allowed += [(None, minute, _TIME_REF_EPS), ("min", minute, _TIME_REF_EPS)]
+    allowed += [(None, float(r), _TIME_REF_EPS) for r in time_refs]
     return allowed
 
 
@@ -105,27 +145,32 @@ def numbers_in(text: str) -> list[str]:
     return _NUMBER.findall(_CITATION.sub(" ", text))
 
 
+def time_references(segment_names: Iterable[str]) -> list[float]:
+    """Numbers in the match's segment names (``set_2`` -> 2), so "el set 2" can be written."""
+    return [float(d) for name in segment_names for d in re.findall(r"\d+", name)]
+
+
 def verify_draft(
-    draft: str, evidence: Sequence[Evidence], context: Iterable[str] = ()
+    draft: str, evidence: Sequence[Evidence], time_refs: Iterable[float] = ()
 ) -> Verification:
     """Check a draft against the evidence.
 
     Passes when it cites at least one ``[E#]``, every citation exists, and every
-    number is either an evidence value at the displayed rounding or a number
-    that appears in ``context`` (the question and the human's replies, e.g.
-    "minuto 5", "set 2").
+    number is an evidence value in the unit written after it (metres as ``m``,
+    seconds as ``min`` or ``s``, fractions as ``%``, speeds as ``m/s``) at the
+    displayed rounding, or a bare time reference: a window edge or length in
+    minutes, or one of ``time_refs`` (segment numbers, see
+    :func:`time_references`). Numbers from the question are not accepted.
     """
     ids = {e.evidence_id for e in evidence}
     cited = _CITATION.findall(draft)
     unknown = tuple(c for c in cited if c not in ids)
-    context_numbers = {float(n.replace(",", ".")) for t in context for n in numbers_in(t)}
-    allowed = _allowed(evidence)
+    allowed = _allowed(evidence, time_refs)
     unsupported = []
-    for raw in numbers_in(draft):
+    for raw, written in _QUANTITY.findall(_CITATION.sub(" ", draft)):
         n = float(raw.replace(",", "."))
-        if n in context_numbers:
-            continue
-        if not any(abs(n - v) <= tol + 1e-9 for v, tol in allowed):
+        unit = _unit_class(written or None)
+        if not any(u == unit and abs(n - v) <= tol + 1e-9 for u, v, tol in allowed):
             unsupported.append(raw)
     return Verification(
         passed=bool(cited) and not unknown and not unsupported,

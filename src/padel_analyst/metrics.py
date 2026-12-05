@@ -138,7 +138,9 @@ def _smoothed_runs(s: _Slice) -> tuple[list[tuple[NDArray, NDArray]], int]:
 class DistanceResult:
     """Distance covered in a window.
 
-    ``distance_m``: metres along the smoothed path, summed over runs.
+    ``distance_m``: metres along the smoothed path, summed over runs. NaN when
+    there is no measurable step (no two consecutive visible samples): an
+    unmeasured distance is unknown, not 0 m.
     ``observed_s``: seconds covered by measurable steps (steps inside runs).
     ``dropped_jumps``: implausible steps discarded as tracker ID switches.
     """
@@ -156,6 +158,8 @@ def distance_covered(
     smoothed, dropped = _smoothed_runs(s)
     distance = sum(float(np.hypot(np.diff(x), np.diff(y)).sum()) for x, y in smoothed)
     steps = sum(len(x) - 1 for x, _ in smoothed)
+    if steps == 0:
+        distance = math.nan
     return DistanceResult(distance_m=distance, observed_s=steps * s.dt_s, dropped_jumps=dropped)
 
 
@@ -258,6 +262,9 @@ RANK_METRICS = (
     "net_fraction",
     "middle_fraction",
     "back_fraction",
+    "net_seconds",
+    "middle_seconds",
+    "back_seconds",
     "mean_speed",
     "max_speed",
 )
@@ -270,12 +277,19 @@ def player_metric(
     start_s: float | None = None,
     end_s: float | None = None,
 ) -> float:
-    """One number for ``player``: a ``RANK_METRICS`` name -> metres, fraction or m/s."""
+    """One number for ``player``: a ``RANK_METRICS`` name -> metres, fraction, seconds or m/s.
+
+    ``<zone>_seconds`` ranks by visible seconds in the zone, which is not the
+    same order as ``<zone>_fraction`` when players' coverage differs.
+    """
     if metric == "distance":
         return distance_covered(match, player, start_s, end_s).distance_m
     if metric.endswith("_fraction"):
         zone = Zone(metric.removesuffix("_fraction"))
         return zone_time(match, player, start_s, end_s).fractions[zone]
+    if metric.endswith("_seconds"):
+        zone = Zone(metric.removesuffix("_seconds"))
+        return zone_time(match, player, start_s, end_s).seconds[zone]
     if metric == "mean_speed":
         return speed_stats(match, player, start_s, end_s).mean_mps
     if metric == "max_speed":

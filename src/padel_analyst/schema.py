@@ -27,6 +27,8 @@ Player = Literal["A", "B", "C", "D"]
 TeamId = Literal["1", "2"]
 PLAYERS: tuple[Player, ...] = ("A", "B", "C", "D")
 EVENT_COLUMNS: tuple[str, ...] = ("t_s", "player", "x_m", "y_m", "visible")
+# A match id is also its directory name: lowercase letters, digits and dashes only.
+MATCH_ID_PATTERN = r"^[a-z0-9][a-z0-9-]*$"
 # t_s is written with 4 decimals; a grid time farther than this from k / hz is an error.
 TIME_GRID_TOLERANCE_S = 1e-6
 EVENTS_FILE = "events.csv"
@@ -66,7 +68,7 @@ class MatchMeta(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    match_id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$")
+    match_id: str = Field(pattern=MATCH_ID_PATTERN)
     source: Literal["synthetic", "video"]
     sample_rate_hz: float = Field(gt=0)
     duration_s: float = Field(gt=0)

@@ -103,9 +103,16 @@ def test_distance_respects_the_window() -> None:
     assert distance_covered(match, "A", 0.0, 0.4).distance_m == 0.0  # only the first hold
 
 
-def test_invisible_player_has_zero_distance() -> None:
-    result = distance_covered(build_match({"A": [None] * 5}), "A")
-    assert (result.distance_m, result.observed_s) == (0.0, 0.0)
+def test_distance_is_nan_without_a_measurable_step() -> None:
+    """No step between two visible samples: the distance is unknown, not 0 m (REVISION.md #1)."""
+    invisible = distance_covered(build_match({"A": [None] * 5}), "A")
+    assert math.isnan(invisible.distance_m) and invisible.observed_s == 0.0
+    flicker = [(5.0, 2.0 + 0.1 * k) if k % 2 == 0 else None for k in range(10)]
+    result = distance_covered(build_match({"A": flicker}), "A")
+    assert math.isnan(result.distance_m) and result.observed_s == 0.0
+    # standing still is a measurement: 0 m over observed steps
+    still = distance_covered(build_match({"A": [(5.0, 2.0)] * 5}), "A")
+    assert (still.distance_m, still.observed_s) == (0.0, pytest.approx(0.4))
 
 
 # --- zones -------------------------------------------------------------------
@@ -206,6 +213,23 @@ def test_rank_players_orders_highest_first_and_puts_nan_last() -> None:
 def test_rank_players_ties_keep_alphabetical_order() -> None:
     match = build_match({"A": [(5.0, 9.0)] * 3})  # everyone else stands still too
     assert [p for p, _ in rank_players(match, "mean_speed")] == ["A", "B", "C", "D"]
+
+
+def test_rank_by_zone_seconds_uses_seconds_not_fractions() -> None:
+    """REVISION.md #5: with unequal coverage, more seconds can be a lower fraction."""
+    net, back = (5.0, 9.0), (5.0, 2.0)
+    match = build_match(
+        {
+            "A": [net] * 30 + [back] * 30 + [None] * 40,  # 3 s at the net, fraction 0.5
+            "B": [net] * 40 + [back] * 60,  # 4 s at the net, fraction 0.4
+            "C": [(5.0, 19.0)] * 100,  # C and D stay at the back
+            "D": [(5.0, 19.0)] * 100,
+        }
+    )
+    assert rank_players(match, "net_fraction")[0][0] == "A"
+    ranking = rank_players(match, "net_seconds")
+    assert ranking[0] == ("B", pytest.approx(4.0))
+    assert ranking[1] == ("A", pytest.approx(3.0))
 
 
 def test_player_metric_covers_every_rank_metric_and_rejects_others() -> None:

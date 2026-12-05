@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from evals.agent_system import AgentSystem
+from padel_analyst.agent import graph, planning
 from padel_analyst.agent.fake import ScriptedChatModel
 from padel_analyst.agent.graph import AgentDeps, checkpoint_serde
 from padel_analyst.agent.messages import ABSTAIN, REJECTED, SAVED
@@ -165,6 +166,36 @@ def test_two_failed_drafts_fall_back_to_the_template() -> None:
     state = r.start("¿Velocidad máxima de D?", "synthetic-01", "t").state
     assert state["final"].text == "D: velocidad máxima, minutos 0 a 20, 3,80 m/s [E1]."
     assert state["final"].value == pytest.approx(3.8)  # never depended on the draft
+
+
+def test_a_number_from_the_question_does_not_pass_verification() -> None:
+    """REVISION.md #3: echoing the user's number is not grounding."""
+    r, _, _ = runner(
+        metric(metric="distance", player="C"),
+        "C recorrió 3000 m [E1].",
+        "C recorrió 3000 m [E1].",
+    )
+    state = r.start("¿C recorrió más de 3000 m?", "synthetic-01", "t").state
+    assert state["first_draft_verified"] is False
+    assert state["final"].text == "C: distancia recorrida, minutos 0 a 20, 2400,0 m [E1]."
+
+
+def test_fallback_without_answer_evidence_abstains(monkeypatch: pytest.MonkeyPatch) -> None:
+    """REVISION.md #17: no grounded answer to fall back on is an abstention, not an answer."""
+
+    def plan_without_answer(parsed: ParsedQuestion, meta: object) -> object:
+        plan = planning.plan_tools(parsed, meta)  # type: ignore[arg-type]
+        return plan.model_copy(update={"answer_metric": "no_such_metric"})
+
+    monkeypatch.setattr(graph, "plan_tools", plan_without_answer)
+    r, _, _ = runner(
+        metric(metric="speed", player="D", stat="max"),
+        "D llegó a 12,5 m/s [E1].",
+        "D fue muy rápido.",
+    )
+    final = r.start("¿Velocidad máxima de D?", "synthetic-01", "t").state["final"]
+    assert (final.action, final.abstain_reason) == ("abstain", "unresolved_ambiguity")
+    assert final.text == ABSTAIN["unresolved_ambiguity"]
 
 
 RECOMMENDATION = {

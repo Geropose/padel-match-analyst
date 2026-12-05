@@ -15,7 +15,7 @@ from padel_analyst.agent.state import (
     Plan,
     ToolCallRecord,
 )
-from padel_analyst.schema import MatchMeta
+from padel_analyst.schema import MatchMeta, Segment
 from padel_analyst.tools import ToolErrorCode
 
 SECONDS_PER_MINUTE = 60.0
@@ -62,12 +62,13 @@ def missing_slot(p: ParsedQuestion) -> ClarifySlot | None:
     return None
 
 
-def route(parsed: ParsedQuestion | None, clarifications_used: int) -> Route:
-    """Decide what to do with a parsed question.
+def route(parsed: ParsedQuestion | None, clarifications_used: int, meta: MatchMeta) -> Route:
+    """Decide what to do with a parsed question about the match ``meta``.
 
     Unparseable or metric-less questions abstain as unresolved; after
     ``MAX_CLARIFICATIONS`` rounds a still-missing field abstains instead of
-    asking again.
+    asking again. A minute range that contradicts the named segment is a
+    missing window (:func:`window_conflict`).
     """
     if parsed is None:
         return Route("abstain", reason="unresolved_ambiguity")
@@ -78,6 +79,8 @@ def route(parsed: ParsedQuestion | None, clarifications_used: int) -> Route:
     if parsed.intent == "ranking" and parsed.metric == "partner_spacing":
         return Route("abstain", reason="unresolved_ambiguity")
     slot = missing_slot(parsed)
+    if slot is None and window_conflict(parsed, meta):
+        slot = "window"
     if slot is not None:
         return clarify_or_give_up(slot, clarifications_used)
     return Route("recommend" if parsed.intent == "recommendation" else "plan")
@@ -103,24 +106,69 @@ def route_tool_error(code: ToolErrorCode, clarifications_used: int) -> Route:
     return Route("abstain", reason="unresolved_ambiguity")
 
 
+def _has_minutes(p: ParsedQuestion) -> bool:
+    return p.start_min is not None or p.end_min is not None or p.last_minutes is not None
+
+
+def _named_segment(p: ParsedQuestion, meta: MatchMeta) -> Segment | None:
+    """The segment the question names, if the match has it."""
+    if p.segment is None:
+        return None
+    try:
+        return meta.segment(p.segment)
+    except KeyError:
+        return None
+
+
+def _bounds(p: ParsedQuestion, meta: MatchMeta) -> tuple[float, float]:
+    """``(start_s, end_s)`` of the named segment, or of the whole match."""
+    seg = _named_segment(p, meta)
+    return (seg.start_s, seg.end_s) if seg is not None else (0.0, meta.duration_s)
+
+
+def _minutes_window(p: ParsedQuestion, meta: MatchMeta) -> tuple[float, float]:
+    """The minute fields as ``(start_s, end_s)``.
+
+    Minutes are the match clock. ``last_minutes`` counts back from the end of
+    the segment (or of the match); a range with only one end is closed at the
+    edge of the segment (or of the match).
+    """
+    low, high = _bounds(p, meta)
+    if p.last_minutes is not None:
+        return max(low, high - p.last_minutes * SECONDS_PER_MINUTE), high
+    start = low if p.start_min is None else p.start_min * SECONDS_PER_MINUTE
+    end = high if p.end_min is None else p.end_min * SECONDS_PER_MINUTE
+    return start, end
+
+
+def window_conflict(p: ParsedQuestion, meta: MatchMeta) -> bool:
+    """Whether the minutes contradict the segment the question also names.
+
+    The prompt asks for a segment or minutes, never both; when the model fills
+    both, code checks them instead of picking one. A minute range must fall
+    inside the segment ("minutos 0 a 5" with ``set_2`` does not), and minutes
+    with a segment the match does not have cannot be checked at all. Either
+    way the window is asked for, not guessed.
+    """
+    if p.segment is None or not _has_minutes(p):
+        return False
+    seg = _named_segment(p, meta)
+    if seg is None:
+        return True
+    start, end = _minutes_window(p, meta)
+    return start < seg.start_s or end > seg.end_s
+
+
 def window_args(p: ParsedQuestion, meta: MatchMeta) -> dict[str, object] | None:
     """The tool ``window`` argument, in seconds; ``None`` means the whole match.
 
-    Explicit minutes are the most specific reference, so they win when the
-    model also fills a segment. ``last_minutes`` counts back from the end of
-    the match; a range with only one end is closed with the start or the end
-    of the match. A segment name alone is passed through (the tool validates it).
+    A segment name alone is passed through (the tool validates it). Minutes
+    are resolved by :func:`_minutes_window`; with a segment they lie inside it,
+    because :func:`route` asks for the window when they do not.
     """
-    duration = meta.duration_s
-    if p.start_min is None and p.end_min is None and p.last_minutes is None:
+    if not _has_minutes(p):
         return None if p.segment is None else {"segment": p.segment}
-    if p.last_minutes is not None:
-        return {
-            "start_s": max(0.0, duration - p.last_minutes * SECONDS_PER_MINUTE),
-            "end_s": duration,
-        }
-    start = (p.start_min or 0.0) * SECONDS_PER_MINUTE
-    end = duration if p.end_min is None else p.end_min * SECONDS_PER_MINUTE
+    start, end = _minutes_window(p, meta)
     return {"start_s": start, "end_s": end}
 
 
@@ -136,8 +184,10 @@ def _call(
 def _rank_metric(p: ParsedQuestion) -> str:
     if p.metric == "distance":
         return "distance"
-    if p.metric in ("zone_fraction", "zone_seconds"):
-        return f"{p.zone}_fraction"  # seconds rank like fractions over a shared window
+    if p.metric == "zone_fraction":
+        return f"{p.zone}_fraction"
+    if p.metric == "zone_seconds":
+        return f"{p.zone}_seconds"  # not the fraction order when coverage differs
     return f"{p.stat}_speed"
 
 

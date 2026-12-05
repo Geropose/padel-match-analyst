@@ -9,6 +9,7 @@ from padel_analyst.agent.planning import (
     route,
     route_tool_error,
     window_args,
+    window_conflict,
 )
 from padel_analyst.agent.state import MAX_CLARIFICATIONS, ParsedQuestion
 from padel_analyst.schema import MatchMeta, Segment
@@ -56,19 +57,19 @@ def test_missing_slot_follows_d06(parsed: ParsedQuestion, slot: str | None) -> N
 
 
 def test_route() -> None:
-    assert route(None, 0) == Route("abstain", reason="unresolved_ambiguity")
-    assert route(P(intent="unsupported", unsupported_reason="identity"), 0) == Route(
+    assert route(None, 0, META) == Route("abstain", reason="unresolved_ambiguity")
+    assert route(P(intent="unsupported", unsupported_reason="identity"), 0, META) == Route(
         "abstain", reason="identity"
     )
-    assert route(P(intent="unsupported"), 0).reason == "not_in_data"
-    assert route(P(metric=None), 0).reason == "unresolved_ambiguity"
-    assert route(P(intent="ranking", metric="partner_spacing"), 0).kind == "abstain"
-    assert route(P(metric="distance"), 0) == Route("clarify", slot="player")
-    assert route(P(metric="distance"), MAX_CLARIFICATIONS) == Route(
+    assert route(P(intent="unsupported"), 0, META).reason == "not_in_data"
+    assert route(P(metric=None), 0, META).reason == "unresolved_ambiguity"
+    assert route(P(intent="ranking", metric="partner_spacing"), 0, META).kind == "abstain"
+    assert route(P(metric="distance"), 0, META) == Route("clarify", slot="player")
+    assert route(P(metric="distance"), MAX_CLARIFICATIONS, META) == Route(
         "abstain", reason="unresolved_ambiguity"
     )
-    assert route(P(metric="distance", player="A"), 0).kind == "plan"
-    assert route(P(intent="recommendation", player="A"), 0).kind == "recommend"
+    assert route(P(metric="distance", player="A"), 0, META).kind == "plan"
+    assert route(P(intent="recommendation", player="A"), 0, META).kind == "recommend"
 
 
 @pytest.mark.parametrize(
@@ -102,10 +103,39 @@ def test_tool_error_clarification_respects_the_budget() -> None:
         (P(end_min=3), {"start_s": 0.0, "end_s": 180.0}),
         # explicit minutes are more specific than a segment the model also filled
         (P(segment="set_1", start_min=5, end_min=10), {"start_s": 300.0, "end_s": 600.0}),
+        # REVISION.md #11: "the last N minutes" of a segment count back from its end
+        (P(segment="set_1", last_minutes=5), {"start_s": 300.0, "end_s": 600.0}),
+        (P(segment="set_2", last_minutes=50), {"start_s": 600.0, "end_s": 1200.0}),
+        # an open range with a segment closes at the segment's edges
+        (P(segment="set_1", start_min=5), {"start_s": 300.0, "end_s": 600.0}),
     ],
 )
 def test_window_args_in_seconds(parsed: ParsedQuestion, window: dict | None) -> None:
     assert window_args(parsed, META) == window
+
+
+@pytest.mark.parametrize(
+    ("parsed", "conflict"),
+    [
+        (P(segment="set_2"), False),
+        (P(start_min=0, end_min=5), False),
+        (P(segment="set_1", start_min=5, end_min=10), False),  # inside set 1: match clock
+        (P(segment="set_2", last_minutes=5), False),  # counted back from the end of set 2
+        (P(segment="set_2", start_min=0, end_min=5), True),  # minutes 0-5 are not in set 2
+        (P(segment="set_1", start_min=5), False),
+        (P(segment="tie-break", start_min=0, end_min=5), True),  # no such segment
+        (P(segment="tie-break", last_minutes=5), True),
+    ],
+)
+def test_window_conflict(parsed: ParsedQuestion, conflict: bool) -> None:
+    assert window_conflict(parsed, META) is conflict
+
+
+def test_a_conflicting_window_is_asked_not_guessed() -> None:
+    """REVISION.md #11: a segment plus minutes outside it is not silently resolved."""
+    parsed = P(metric="distance", player="A", segment="set_2", start_min=0, end_min=5)
+    assert route(parsed, 0, META) == Route("clarify", slot="window")
+    assert route(parsed, MAX_CLARIFICATIONS, META).kind == "abstain"
 
 
 def test_plan_translates_each_metric() -> None:
@@ -132,7 +162,9 @@ def test_plan_translates_each_metric() -> None:
     ("parsed", "metric", "pick"),
     [
         (P(intent="ranking", metric="distance", order="least"), "distance", "last"),
-        (P(intent="ranking", metric="zone_seconds", zone="net"), "net_fraction", "first"),
+        (P(intent="ranking", metric="zone_fraction", zone="net"), "net_fraction", "first"),
+        # REVISION.md #5: seconds rank by seconds, not by fractions
+        (P(intent="ranking", metric="zone_seconds", zone="net"), "net_seconds", "first"),
         (P(intent="ranking", metric="speed", stat="mean", order="most"), "mean_speed", "first"),
     ],
 )

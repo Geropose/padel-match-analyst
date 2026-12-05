@@ -1,10 +1,12 @@
+import math
 from pathlib import Path
 from typing import get_args
 
 import pytest
+from conftest import build_match
 
 from padel_analyst.metrics import RANK_METRICS
-from padel_analyst.schema import save_match
+from padel_analyst.schema import PLAYERS, save_match
 from padel_analyst.synthetic import synthetic_01, synthetic_03
 from padel_analyst.tools import (
     MIN_COVERAGE,
@@ -159,6 +161,76 @@ def test_bad_calls_return_typed_errors(
     assert not result.ok
     assert result.error is not None
     assert result.error.code == code
+
+
+def test_match_id_cannot_leave_the_matches_directory(ctx: ToolContext) -> None:
+    """REVISION.md #14: a match id is a name, never a path."""
+    sneaky = f"../{ctx.matches_dir.name}/synthetic-01"  # resolves to a real match directory
+    result = call_tool(ctx, "get_match_info", {"match_id": sneaky})
+    assert result.error is not None
+    assert result.error.code == "unknown_match"
+
+
+# --- nothing unmeasurable is evidence (REVISION.md #1) ---------------------------
+
+
+@pytest.fixture(scope="module")
+def flicker_ctx(tmp_path_factory: pytest.TempPathFactory) -> ToolContext:
+    """10 s at 10 Hz. A is visible every other sample: coverage exactly 0.5, yet
+    no step between two visible samples. B is visible in runs of 0.6 s (coverage
+    0.6): distance and mean speed are measurable, a 1 s maximum is not. C and D
+    stand still, which is a measurement of 0 m."""
+    a = [(5.0, 2.0 + 0.1 * k) if k % 2 == 0 else None for k in range(100)]
+    b = [(5.0, 6.0 + 0.1 * (k % 10)) if k % 10 < 6 else None for k in range(100)]
+    match = build_match({"A": a, "B": b}, match_id="flicker")
+    matches = tmp_path_factory.mktemp("flicker")
+    save_match(match, matches / "flicker")
+    return ToolContext(matches_dir=matches, drills_path=REPO_ROOT / "data" / "drills.yaml")
+
+
+@pytest.mark.parametrize(
+    ("name", "args", "who"),
+    [
+        ("distance_covered", {"player": "A"}, "player A"),
+        ("speed_stats", {"player": "A", "stat": "mean"}, "player A"),
+        ("speed_stats", {"player": "B", "stat": "max"}, "player B"),
+        ("rank_players", {"metric": "distance"}, "player A"),
+        ("rank_players", {"metric": "max_speed"}, "player A, B"),
+    ],
+)
+def test_enough_coverage_without_a_measurement_is_refused(
+    flicker_ctx: ToolContext, name: str, args: dict[str, object], who: str
+) -> None:
+    result = call_tool(flicker_ctx, name, {"match_id": "flicker", **args})
+    assert not result.ok
+    assert result.error is not None
+    assert result.error.code == "insufficient_coverage"
+    assert who in result.error.detail
+
+
+def test_measurable_values_with_partial_coverage_still_pass(flicker_ctx: ToolContext) -> None:
+    distance = call_tool(flicker_ctx, "distance_covered", {"match_id": "flicker", "player": "B"})
+    assert distance.ok and distance.evidence[0].coverage == pytest.approx(0.6)
+    still = call_tool(flicker_ctx, "distance_covered", {"match_id": "flicker", "player": "C"})
+    assert still.ok and still.evidence[0].value == 0.0
+
+
+def test_no_tool_returns_nan_as_evidence(flicker_ctx: ToolContext) -> None:
+    calls = [
+        (name, {"match_id": "flicker", "player": p, **extra})
+        for p in PLAYERS
+        for name, extra in [
+            ("distance_covered", {}),
+            ("zone_time", {}),
+            ("speed_stats", {"stat": "mean"}),
+            ("speed_stats", {"stat": "max"}),
+        ]
+    ]
+    calls += [("partner_spacing", {"match_id": "flicker", "team": t}) for t in ("1", "2")]
+    calls += [("rank_players", {"match_id": "flicker", "metric": m}) for m in RANK_METRICS]
+    for name, args in calls:
+        for e in call_tool(flicker_ctx, name, args).evidence:
+            assert math.isfinite(e.value), (name, args, e)
 
 
 def test_unknown_match_lists_the_known_ones(ctx: ToolContext) -> None:

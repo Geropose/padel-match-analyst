@@ -9,6 +9,8 @@ turns error codes into abstentions or clarifications.
 model would produce them), so invalid tool calls are counted, not crashed on.
 """
 
+import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -19,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from padel_analyst import metrics
 from padel_analyst.court import ZONES, Zone
-from padel_analyst.schema import PLAYERS, Match, Player, TeamId, load_match
+from padel_analyst.schema import MATCH_ID_PATTERN, PLAYERS, Match, Player, TeamId, load_match
 
 MIN_COVERAGE = 0.5  # docs/DECISIONS.md D-10
 
@@ -34,7 +36,15 @@ ToolErrorCode = Literal[
 ]
 DrillFocus = Literal["net_time", "transition", "movement", "spacing"]
 RankMetric = Literal[
-    "distance", "net_fraction", "middle_fraction", "back_fraction", "mean_speed", "max_speed"
+    "distance",
+    "net_fraction",
+    "middle_fraction",
+    "back_fraction",
+    "net_seconds",
+    "middle_seconds",
+    "back_seconds",
+    "mean_speed",
+    "max_speed",
 ]
 
 
@@ -160,10 +170,15 @@ class ToolContext:
     _cache: dict[str, Match] = field(default_factory=dict, repr=False)
 
     def match(self, match_id: str) -> Match:
-        """The match called ``match_id``, loaded once and cached."""
+        """The match called ``match_id``, loaded once and cached.
+
+        A match id is a name (``MATCH_ID_PATTERN``), never a path: anything
+        else is an unknown match, so no input can reach outside ``matches_dir``.
+        """
         if match_id not in self._cache:
             directory = self.matches_dir / match_id
-            if not (directory / "match.json").is_file():
+            is_name = re.fullmatch(MATCH_ID_PATTERN, match_id) is not None
+            if not is_name or not (directory / "match.json").is_file():
                 known = ", ".join(self.match_ids()) or "none"
                 raise _ToolFailureError("unknown_match", f"no match {match_id!r}; known: {known}")
             self._cache[match_id] = load_match(directory)
@@ -201,6 +216,20 @@ def _require_coverage(value: float, who: str) -> None:
         raise _ToolFailureError(
             "insufficient_coverage",
             f"{who} visible in {value:.0%} of the window; at least {MIN_COVERAGE:.0%} is needed",
+        )
+
+
+def _require_measured(value: float, who: str) -> None:
+    """Refuse a NaN: the metric could not be measured despite enough coverage.
+
+    Enough visible samples is not enough steps: a player seen every other
+    sample has no step to measure a distance on, and a maximum speed needs a
+    continuous run of ``metrics.SPEED_WINDOW_S``. No NaN is ever evidence.
+    """
+    if math.isnan(value):
+        raise _ToolFailureError(
+            "insufficient_coverage",
+            f"{who} is not tracked continuously enough in the window to measure this",
         )
 
 
@@ -255,6 +284,7 @@ def distance_covered(ctx: ToolContext, args: DistanceInput) -> ToolResult:
     cov = metrics.coverage(match, args.player, start, end)
     _require_coverage(cov, f"player {args.player}")
     result = metrics.distance_covered(match, args.player, start, end)
+    _require_measured(result.distance_m, f"player {args.player}")
     ev = Evidence(
         tool="distance_covered",
         match_id=args.match_id,
@@ -309,6 +339,7 @@ def speed_stats(ctx: ToolContext, args: SpeedInput) -> ToolResult:
     _require_coverage(cov, f"player {args.player}")
     result = metrics.speed_stats(match, args.player, start, end)
     value = result.mean_mps if args.stat == "mean" else result.max_mps
+    _require_measured(value, f"player {args.player}")
     ev = Evidence(
         tool="speed_stats",
         match_id=args.match_id,
@@ -329,6 +360,7 @@ def partner_spacing(ctx: ToolContext, args: SpacingInput) -> ToolResult:
     start, end = _resolve(match, args.window)
     result = metrics.partner_spacing(match, args.team, start, end)
     _require_coverage(result.both_visible_fraction, f"team {args.team} (both players)")
+    _require_measured(result.mean_m, f"team {args.team} (both players)")
     ev = Evidence(
         tool="partner_spacing",
         match_id=args.match_id,
@@ -348,6 +380,9 @@ _RANK_UNITS = {
     "net_fraction": "fraction",
     "middle_fraction": "fraction",
     "back_fraction": "fraction",
+    "net_seconds": "s",
+    "middle_seconds": "s",
+    "back_seconds": "s",
     "mean_speed": "m/s",
     "max_speed": "m/s",
 }
@@ -356,8 +391,9 @@ _RANK_UNITS = {
 def rank_players(ctx: ToolContext, args: RankInput) -> ToolResult:
     """All four players ordered by a metric, highest first.
 
-    Refuses when any player is below the coverage threshold: a ranking with a
-    half-missing player is not a ranking.
+    Refuses when any player is below the coverage threshold, or when the metric
+    could not be measured for any player (NaN): a ranking with a half-missing
+    player is not a ranking, and a NaN must never sit at either end of one.
     """
     match = ctx.match(args.match_id)
     start, end = _resolve(match, args.window)
@@ -366,6 +402,9 @@ def rank_players(ctx: ToolContext, args: RankInput) -> ToolResult:
     if low:
         _require_coverage(min(covs[p] for p in low), "player " + ", ".join(low))
     ranking = metrics.rank_players(match, args.metric, start, end)
+    unmeasured = [p for p, value in ranking if math.isnan(value)]
+    if unmeasured:
+        _require_measured(math.nan, "player " + ", ".join(sorted(unmeasured)))
     evidence = tuple(
         Evidence(
             tool="rank_players",

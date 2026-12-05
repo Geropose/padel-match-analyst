@@ -20,7 +20,12 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Checkpointer, interrupt
 
-from padel_analyst.agent.grounding import evidence_line, fallback_text, verify_draft
+from padel_analyst.agent.grounding import (
+    evidence_line,
+    fallback_text,
+    time_references,
+    verify_draft,
+)
 from padel_analyst.agent.messages import ABSTAIN, CLARIFY, REJECTED, REVIEW_PROMPT, SAVED
 from padel_analyst.agent.models import chat, structured
 from padel_analyst.agent.planning import Route, plan_tools, route, route_tool_error
@@ -135,7 +140,9 @@ def build_graph(deps: AgentDeps, checkpointer: Checkpointer = None) -> Any:
     def decide(state: AgentState) -> dict[str, Any]:
         if state.get("decision") == "abstain":
             return {}
-        return _route_update(route(state.get("parsed"), len(state.get("clarifications", []))))
+        meta = ctx.match(state["match_id"]).meta
+        used = len(state.get("clarifications", []))
+        return _route_update(route(state.get("parsed"), used, meta))
 
     def clarify(state: AgentState) -> dict[str, Any]:
         slot = state["pending_slot"]
@@ -194,8 +201,9 @@ def build_graph(deps: AgentDeps, checkpointer: Checkpointer = None) -> Any:
         }
 
     def verify(state: AgentState) -> dict[str, Any]:
-        context = [text for role, text in _conversation(state) if role == "user"]
-        v = verify_draft(state["draft"], state["evidence"], context)
+        segments = ctx.match(state["match_id"]).meta.segments
+        refs = time_references(s.name for s in segments)
+        v = verify_draft(state["draft"], state["evidence"], refs)
         update: dict[str, Any] = {"verification": v}
         if state["draft_attempts"] == 1:
             update["first_draft_verified"] = v.passed
@@ -203,7 +211,9 @@ def build_graph(deps: AgentDeps, checkpointer: Checkpointer = None) -> Any:
 
     def fallback(state: AgentState) -> dict[str, Any]:
         answer = _answer_evidence(state)
-        return {"draft": fallback_text(answer) if answer else ABSTAIN["unresolved_ambiguity"]}
+        if answer is None:  # nothing grounded to answer with: abstain, never "answer"
+            return {"decision": "abstain", "abstain_reason": "unresolved_ambiguity"}
+        return {"draft": fallback_text(answer)}
 
     def finalize(state: AgentState) -> dict[str, Any]:
         answer = _answer_evidence(state)
@@ -297,6 +307,9 @@ def build_graph(deps: AgentDeps, checkpointer: Checkpointer = None) -> Any:
             return "finalize"
         return "draft" if state["draft_attempts"] < MAX_DRAFT_ATTEMPTS else "fallback"
 
+    def after_fallback(state: AgentState) -> str:
+        return "abstain" if state.get("decision") == "abstain" else "finalize"
+
     def after_draft_recommendation(state: AgentState) -> str:
         return "abstain" if state.get("decision") == "abstain" else "human_review"
 
@@ -331,7 +344,7 @@ def build_graph(deps: AgentDeps, checkpointer: Checkpointer = None) -> Any:
     )
     g.add_edge("draft", "verify")
     g.add_conditional_edges("verify", after_verify, ["finalize", "draft", "fallback"])
-    g.add_edge("fallback", "finalize")
+    g.add_conditional_edges("fallback", after_fallback, ["abstain", "finalize"])
     g.add_edge("finalize", END)
     g.add_edge("abstain", END)
     g.add_conditional_edges(

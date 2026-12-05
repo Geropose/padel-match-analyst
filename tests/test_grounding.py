@@ -8,6 +8,7 @@ from padel_analyst.agent.grounding import (
     evidence_line,
     fallback_text,
     numbers_in,
+    time_references,
     verify_draft,
 )
 from padel_analyst.store import RecommendationStore, StoredRecommendation
@@ -37,6 +38,7 @@ def test_display_values_use_the_prompted_rounding() -> None:
     assert display_value(2.0, "x") == "2 x"
     assert describe_metric("zone_seconds:net") == "tiempo en la red"
     assert describe_metric("zone_fraction:back") == "fracción del tiempo en el fondo"
+    assert describe_metric("net_seconds") == "tiempo en la red"  # rank metric
     assert describe_metric("something_new") == "something_new"
     line = evidence_line(ev("E1", "zone_fraction:net", 0.4, "fraction"))
     assert line == "[E1] A, fracción del tiempo en la red, minutos 0 a 10: 40 %"
@@ -69,12 +71,29 @@ EVIDENCE = [
         ("A estuvo en la red el 40 % [E9].", False),  # nonexistent citation
         ("A estuvo en la red el 40 %.", False),  # no citation
         ("Entre el minuto 0 y el 10, A estuvo el 40 % en la red [E1].", True),  # window
-        ("En el set 2 estuvo 40 % [E1].", True),  # 2 appears in the question
+        ("En los primeros 10 minutos A corrió 1443,6 metros [E3].", True),  # window in words
+        ("En el set 2 estuvo 40 % [E1].", True),  # 2 is a segment number of the match
+        # REVISION.md #3: a number must match an evidence value in its own unit
+        ("A corrió 40 m [E3].", False),  # 40 is E1's percentage, not metres
+        ("A corrió 10 m [E3].", False),  # 10 is the window end in minutes, not metres
+        ("A corrió 2 m [E3].", False),  # 2 is a segment number, not metres
+        ("A estuvo el 3,80 % en la red [E1].", False),  # 3,80 is E4's speed, in m/s
+        ("A pasó 240 minutos en la red [E2].", False),  # 240 is seconds, not minutes
     ],
 )
 def test_verify_draft(draft: str, passed: bool) -> None:
-    v = verify_draft(draft, EVIDENCE, context=["¿Y en el set 2?"])
+    v = verify_draft(draft, EVIDENCE, time_refs=[1, 2])
     assert v.passed is passed
+
+
+def test_window_length_is_a_time_reference() -> None:
+    last_five = [ev("E1", "distance", 300.0, "m", start_s=900.0, end_s=1200.0)]
+    assert verify_draft("En los últimos 5 minutos A corrió 300,0 m [E1].", last_five).passed
+    assert not verify_draft("A corrió 5 m [E1].", last_five).passed
+
+
+def test_time_references_are_the_segment_numbers() -> None:
+    assert time_references(["set_1", "set_2", "tie-break"]) == [1.0, 2.0]
 
 
 def test_verification_reports_what_failed() -> None:

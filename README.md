@@ -136,7 +136,8 @@ Video ingestion needs the `video` extra and is never installed in CI.
 In Spanish: [scope](docs/SCOPE.md), [architecture](docs/ARCHITECTURE.md),
 [eval plan](docs/EVAL-PLAN.md), [decision log](docs/DECISIONS.md) (every
 non-obvious choice with the alternatives it beat), [phase plan](docs/PLAN.md),
-[debugging case](docs/DEBUGGING.md) and [demo guide](docs/DEMO.md). Agent
+[debugging case](docs/DEBUGGING.md), [demo guide](docs/DEMO.md) and
+[publication checklist](docs/PUBLICACION.md). Agent
 answers, eval questions and the demo are in rioplatense Spanish; code and
 comments are in English.
 

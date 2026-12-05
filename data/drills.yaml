@@ -1,8 +1,8 @@
 # Catálogo de ejercicios que el agente puede recomendar (get_drills).
 # El agente elige de esta lista; nunca inventa ejercicios.
 #
-# ESTADO: BORRADOR. Pendiente de validación por el dueño del repo, como
-# jugador (docs/DECISIONS.md D-07).
+# ESTADO: validado por el dueño del repo, como jugador, el 2026-12-05
+# (docs/DECISIONS.md D-07).
 #
 # focus:
 #   net_time    -> poco tiempo en la red

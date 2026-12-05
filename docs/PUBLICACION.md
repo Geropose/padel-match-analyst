@@ -26,9 +26,8 @@ la barra lateral con el nombre de usuario. Ninguna tiene personas.
 
 ## 2. Pasos del dueño, en orden
 
-1. **Validar el catálogo de ejercicios** (`data/drills.yaml`, D-07). Sigue
-   marcado como borrador. Como jugador, revisar que cada ejercicio exista y
-   esté bien planteado. Después se quita la marca de borrador y se commitea.
+1. ~~**Validar el catálogo de ejercicios**~~ (`data/drills.yaml`, D-07).
+   Hecho el 2026-12-05: el dueño aprobó los 10 ejercicios sin cambios.
 2. **Rotar las claves** de Langfuse y de Google AI Studio: las dos pasaron por
    el chat de desarrollo. Las nuevas van solo en `.env`, que está en
    `.gitignore`.

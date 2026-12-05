@@ -109,6 +109,7 @@ cálculos. El único texto libre es un catálogo de ejercicios (~10 entradas,
 elementos es una consulta directa.
 **Quién lo valida.** El dueño del repo, como jugador: que los ejercicios sean
 reales y estén bien planteados.
+**Validación (2026-12-05).** El dueño aprobó los 10 ejercicios sin cambios.
 
 ## D-08 · CSV para la tabla de eventos — **Aceptada**
 

@@ -40,6 +40,14 @@ def test_invalid_windows_are_rejected(start: float, end: float) -> None:
         window_indices(match, start, end)
 
 
+def test_window_may_end_at_the_match_end() -> None:
+    """REVISION.md #18: the end of the match is a valid window end, and the error says so."""
+    match = build_match({"A": [(1.0, 1.0)] * 20})
+    assert window_indices(match, 0.0, 2.0) == (0, 20)
+    with pytest.raises(InvalidWindowError, match=r"inside \[0, 2\.0\] s"):
+        window_indices(match, 0.0, 3.0)
+
+
 def test_window_without_samples_is_rejected() -> None:
     match = build_match({"A": [(1.0, 1.0)] * 20})
     with pytest.raises(InvalidWindowError, match="no sample"):

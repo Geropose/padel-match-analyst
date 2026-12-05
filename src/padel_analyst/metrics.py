@@ -58,7 +58,7 @@ def window_indices(
     end = meta.duration_s if end_s is None else float(end_s)
     if start < -_TIME_EPS_S or end > meta.duration_s + _TIME_EPS_S or end <= start:
         raise InvalidWindowError(
-            f"window [{start}, {end}) s is not inside [0, {meta.duration_s}) s"
+            f"window [{start}, {end}) s is not inside [0, {meta.duration_s}] s"
         )
     hz = meta.sample_rate_hz
     i0 = math.ceil(start * hz - _TIME_EPS_S * hz)

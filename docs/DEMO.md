@@ -1,8 +1,10 @@
 # Demo: correrla, publicarla y grabar el GIF
 
 La demo es una página de Gradio sobre el mismo agente que mide el eval
-(`src/padel_analyst/demo/`). Decisiones: D-21 (Gradio), D-27 (modelo), D-28
-(límites), D-29 (armado del Space), D-30 (estado en memoria).
+(`src/padel_analyst/demo/`). Decisiones: D-21 (Gradio), D-28 (límites), D-29
+(armado del Space), D-30 (estado en memoria) y D-31: la demo se muestra en
+local y con un GIF; no hay Space público, porque el tier gratuito de Gemini
+da 20 pedidos por día por modelo.
 
 ## 1. Correrla en tu máquina
 
@@ -20,9 +22,14 @@ python -m padel_analyst.demo
 
 La cabecera de la página dice qué modelo está corriendo y si es el mismo del
 eval (`ollama:qwen3.5:9b`). El aviso de privacidad del tier gratuito solo
-aparece con Gemini.
+aparece con Gemini. En el tier gratuito, cada modelo Flash da 20 pedidos por
+día: alcanza para probar unos 7 mensajes.
 
-## 2. Publicar el Space (lo hace el dueño del repo)
+## 2. Publicar un Space (opcional; no se hizo, D-31)
+
+Todo lo necesario está listo y probado. Hace falta un proveedor con cuota
+suficiente: con el tier gratuito de Gemini, el Space se agota en unos 7
+mensajes por día.
 
 1. Armar la carpeta: `python scripts/build_space.py`. Queda en `.cache/space/`
    (gitignored) con el paquete, los tres partidos sintéticos, los ejercicios,
@@ -37,7 +44,7 @@ aparece con Gemini.
    |---|---|---|
    | `GOOGLE_API_KEY` | secret | clave de Google AI Studio |
    | `PADEL_LLM_PROVIDER` | variable | `gemini` |
-   | `PADEL_LLM_MODEL` | variable | el id del modelo Flash que se usó en la corrida de dev con Gemini |
+   | `PADEL_LLM_MODEL` | variable | id del modelo Flash (antes de publicar, correr dev con ese modelo y reportarlo como dev) |
    | `PADEL_DEMO_DAILY_LIMIT` | variable, opcional | mensajes por día (por defecto 100) |
    | `PADEL_SOURCE_URL` | variable, opcional | enlace al repo, si cambia de dirección |
 

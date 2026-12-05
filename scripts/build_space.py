@@ -4,8 +4,10 @@
 
 The folder holds everything the Space runs: the ``padel_analyst`` package, the
 synthetic matches, the drill catalogue, ``app.py``, ``requirements.txt``, the
-licence and a README whose YAML header configures the Space. The repo owner
-creates the Space and pushes this folder (docs/DEMO.md). Only synthetic
+licence and a README whose YAML header configures the Space. Publishing it is
+optional: the free Gemini tier is too small for a public demo, so the demo is
+shown locally (D-31). Whoever publishes creates the Space and pushes this
+folder (docs/DEMO.md). Only synthetic
 matches are copied: nothing derived from a video ever leaves the machine.
 
 Hugging Face installs ``requirements.txt`` before it copies the rest of the

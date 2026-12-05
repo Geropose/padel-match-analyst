@@ -327,7 +327,7 @@ LangGraph 1.2 avisa que deserializar tipos no registrados se va a bloquear, y
 un checkpoint no debería poder instanciar clases arbitrarias. Los tests del
 grafo corren con `LANGGRAPH_STRICT_MSGPACK=true`.
 
-## D-27 · La demo pública usa Gemini Flash; los números del eval son de qwen3.5:9b — **Aceptada** (2026-12-04, fase 5)
+## D-27 · La demo pública usa Gemini Flash; los números del eval son de qwen3.5:9b — **Reemplazada por D-31** (2026-12-05)
 
 **Contexto.** El eval se midió con `ollama:qwen3.5:9b`. Un Space gratuito de
 Hugging Face corre en CPU y no puede servir un modelo de 9B a una velocidad
@@ -384,3 +384,31 @@ nada, y se evita la dependencia `langgraph-checkpoint-sqlite`. ARCHITECTURE §7
 se actualiza en consecuencia.
 **Descartada.** `SqliteSaver` en `.cache/` (lo que decía ARCHITECTURE: suma
 una dependencia y solo sobrevive reinicios locales).
+
+## D-31 · Demo local y GIF, sin Space público (recorte 1 de SCOPE) — **Aceptada** (2026-12-05, fase 5)
+
+**Contexto.** D-27 suponía que el tier gratuito de Gemini alcanzaba para una
+demo pública. El 2026-12-04 se probó con la clave del dueño:
+`gemini-3.5-flash` respondió, pero su cuota gratuita es de **20 pedidos por
+día por proyecto y por modelo** (error 429,
+`GenerateRequestsPerDayPerProjectPerModel-FreeTier`, valor 20). La corrida de
+dev con ese modelo se cortó en la pregunta 10 por esa cuota; quedó incompleta
+y no se reporta. Con 2 o 3 llamadas por mensaje, el Space atendería unos 7
+mensajes por día entre todos los visitantes. Los otros Flash dieron 503
+(demanda alta) o 404 (`gemini-2.5-flash` ya no se ofrece a cuentas nuevas).
+**Decisión.** Se aplica el recorte 1 de SCOPE: la demo se muestra corriendo en
+local con `ollama:qwen3.5:9b`, el modelo del eval, y con un GIF grabado de esa
+corrida (guion en `docs/DEMO.md`). Es mejor que la transcripción de la CLI que
+pedía el recorte: es la misma página de Gradio que iría al Space. No se
+publica un Space. La condición de cierre de la fase 5 pasa a ser «el dueño
+graba el GIF».
+**Qué queda en el repo.** La app (D-21), los límites (D-28), el script del
+Space (D-29) y el estado en memoria (D-30) se mantienen: están probados y
+permiten publicar el Space más adelante con una clave paga o con otro
+proveedor, sin tocar código. SCOPE ya excluye modelos pagos del camino por
+defecto, así que esa publicación sería opcional.
+**Descartadas.** Activar facturación en Google (un costo fijo para una demo de
+portfolio, y Google solo alerta por presupuesto, no corta); el tier gratuito
+con un tope de 6 mensajes por día (la demo se agota enseguida); otro
+proveedor con API gratuita (los tiers gratuitos tienen límites parecidos y
+suma una dependencia).

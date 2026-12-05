@@ -1,4 +1,4 @@
-"""RESULTS.md is generated from committed runs; nothing in its tables is typed by hand."""
+"""RESULTS.md and the README results block are generated from committed runs, never typed."""
 
 from pathlib import Path
 
@@ -45,3 +45,26 @@ def test_update_replaces_only_the_generated_section(tmp_path: Path) -> None:
 def test_committed_results_are_up_to_date() -> None:
     text = (ROOT / "RESULTS.md").read_text(encoding="utf-8")
     assert report.render() in text
+
+
+def test_readme_block_shows_the_test_headline_and_its_run_ids() -> None:
+    block = report.render_readme()
+    assert block.startswith(report.README_START) and block.endswith(report.README_END)
+    assert "Answer accuracy" in block and "Abstention recall" in block
+    assert all(f"`{run_id}`" in block for run_id in report.TEST_RUNS.values())
+    assert not any(f"`{run_id}`" in block for run_id in report.DEV_RUNS.values())
+
+
+def test_update_readme_replaces_only_its_block(tmp_path: Path) -> None:
+    path = tmp_path / "README.md"
+    path.write_text(f"# Intro\n\n{report.README_START}\nold\n{report.README_END}\n\nMore.\n")
+    assert report.update_readme(path) is True
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith("# Intro\n\n") and text.endswith("\n\nMore.\n")
+    assert "old" not in text
+    assert report.update_readme(path) is False  # idempotent
+
+
+def test_committed_readme_is_up_to_date() -> None:
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert report.render_readme() in text

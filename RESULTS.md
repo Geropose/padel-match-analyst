@@ -24,8 +24,10 @@ came out.
   commit `ad2e7d7`, and is reported as it came out.
 - **Systems:**
   - `always_abstain` is the floor.
-  - `llm_no_tools` is the same model with the same rules in its prompt, but no
-    tools and no data. It shows how often a model invents position numbers.
+  - `llm_no_tools` is the same model with no tools and no data. It shows how
+    often a model invents position numbers. In the runs reported here its
+    prompt had fewer rules than the agent, and its output format was looser
+    (see *Findings*).
   - `agent` is the LangGraph agent.
 - **Metric definitions:** `docs/EVAL-PLAN.md` §8. No composite score:
   averaging accuracy with abstention hides which of the two moved.
@@ -47,10 +49,28 @@ stronger.
   evidence, never from the model's draft. `verify` checks every number and
   `[E#]` citation of the draft, and a deterministic template replaces a draft
   that fails twice.
-- **The baseline without tools invents numbers.** `llm_no_tools` has the
-  same rules but no data. It answered some quantitative and ambiguous
-  questions with made-up values, and it never got one right. This is the gap
-  the tools close.
+- **The baseline without tools invents numbers.** `llm_no_tools` has no
+  data. It answered some quantitative and ambiguous questions with made-up
+  values, and it never got one right. This is the gap the tools close.
+- **The baseline did not run on equal terms.** In the reported runs it got
+  the domain text and the action rules, but not what the agent's `interpret`
+  node gets: the match context (its duration, and each segment with its
+  minutes) and the rules for reading a question (which player a reference
+  means, which speed statistic, how to read times, other matches). It also replied in plain JSON mode, while the agent
+  uses a JSON schema. That cost it on clarifications. In
+  `20261203T202516Z-llm_no_tools-test`, 4 replies were scored as errors, and
+  all 4 were clarifications whose `clarify_slot` was an object listing
+  several slots (for example `{"window": "set", "zone": "zone"}`) instead of
+  one slot name. Three are ambiguous questions (q-ambig-009, q-ambig-011,
+  q-ambig-015): they are the `error 3` in the first-action table below and
+  all 3 misses in its clarification recall (7/10). The fourth, q-quant-018,
+  is a quantitative question, where a clarification is wrong anyway. Dev
+  (`20261203T202229Z-llm_no_tools-dev`) shows the same pattern: 4 errors, 3
+  of them on ambiguous questions. The main gap does not depend on this:
+  without data it got no quantitative answer right (0/10). The baseline code
+  now gets the same match context, reading rules and schema as the agent.
+  That version has not run on test; the fair comparison is measured in eval
+  v2 ([D-35](docs/DECISIONS.md)).
 - **Every agent miss on test is an interpretation error.** The model
   misreads the question into a `ParsedQuestion`. The deterministic layer
   (routing, tools, verification, fallback) caused none. The misses fall into

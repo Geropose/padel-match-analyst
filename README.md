@@ -45,8 +45,15 @@ Test split, 30 questions, agent model `ollama:qwen3.5:9b`. Each cell is `k/n [95
 <!-- readme-results:end -->
 
 The table above is written by `python -m evals.report` from committed runs, and
-a test fails if it drifts. `always_abstain` always declines; `llm_no_tools` gets
-the same rules and the same model but no data. Every agent miss on test is an
+a test fails if it drifts. `always_abstain` always declines; `llm_no_tools` is
+the same model with no tools and no data. In the published run the baseline
+also got less than the agent: no match context, none of the agent's rules for
+reading a question, and plain JSON mode instead of a JSON schema. On 3 of the
+10 ambiguous test questions it asked for a clarification, but `clarify_slot`
+came back as an object instead of one slot name, and the reply was scored as a
+format error; those 3 are all of its clarification-recall misses (7/10). The
+baseline now gets the agent's rules and output schema; the fair comparison is
+left for eval v2 ([RESULTS.md](RESULTS.md#findings)). Every agent miss on test is an
 interpretation error by the model; the causes are listed in
 [RESULTS.md](RESULTS.md#findings) and left unpatched until an eval v2.
 

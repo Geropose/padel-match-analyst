@@ -470,3 +470,30 @@ fallback sin evidencia de respuesta termina en una abstención real.
 **Descartadas.** Devolver 0 m con una advertencia (el número saldría igual
 como dato); interpretar los minutos como relativos al segmento (choca con
 q-quant-019, que usa el reloj del partido).
+
+## D-35 · La comparación justa con la línea de base se mide en el eval v2 — **Aceptada** (2026-12-05)
+
+**Contexto.** La revisión externa (hallazgo 2) mostró que `llm_no_tools` no
+corrió en igualdad de condiciones. EVAL-PLAN §9 la define con «mismas reglas
+en el prompt», pero en v1 recibió solo el texto del dominio, las reglas de
+acción y el formato JSON. No recibió el contexto del partido (duración y
+tramos con sus minutos) ni las reglas de lectura del nodo `interpret`.
+Además respondía con JSON libre (`format="json"`), mientras que el agente usa
+un esquema JSON. En test, 4 respuestas se puntuaron como error de formato:
+eran aclaraciones con `clarify_slot` como objeto. Tres son preguntas ambiguas
+(q-ambig-009, -011 y -015), y son los 3 fallos de su *clarification recall*
+(7/10).
+**Decisión.** El código de la línea de base se corrige ahora: recibe el mismo
+dominio, el mismo contexto del partido y las mismas reglas de lectura que
+`interpret`, más las reglas de acción, y responde con salida estructurada y
+un esquema tipado (`NoToolsOutput`). Los prompts del agente no cambian: el
+texto que recibe `interpret` es idéntico byte a byte. No se vuelve a correr
+test con v1. README y RESULTS explican la asimetría de la corrida publicada
+con sus números, y la comparación justa se mide en el eval v2, junto con los
+demás cambios de esa versión (D-32).
+**Por qué.** Correr test otra vez solo para la línea de base rompe la regla
+de una corrida de test por versión reportada. Dejar el código como estaba
+haría que la próxima corrida repitiera la asimetría.
+**Descartadas.** Correr ahora la línea de base corregida sobre test (segunda
+corrida de test de v1); reescribir los resultados publicados de la línea de
+base (no se tocan corridas ni `summary.json`).

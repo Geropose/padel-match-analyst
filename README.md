@@ -131,6 +131,26 @@ Video ingestion needs the `video` extra and is never installed in CI.
 - No public hosted demo: the free Gemini tier allows 20 requests per model per
   day, not enough for one ([D-31](docs/DECISIONS.md)). The demo runs locally.
 
+## Development process
+
+- Built in phases, following the [phase plan](docs/PLAN.md), with a review at
+  the end of each phase.
+- What governed the process is in the repo: the eval set written before the
+  agent ([eval plan](docs/EVAL-PLAN.md)); iteration on dev, with test run once
+  per reported version; tests that run without network or API keys; the layer
+  rule in [`tests/test_layers.py`](tests/test_layers.py);
+  [CI](.github/workflows/ci.yml) on every push; and the
+  [decision log](docs/DECISIONS.md).
+- Design decisions are recorded in that log. As a player, I validated the
+  drill catalogue in [`data/drills.yaml`](data/drills.yaml)
+  ([D-07](docs/DECISIONS.md)).
+- Third-party libraries: LangGraph (agent graph and interrupts), Langfuse
+  (tracing), Ultralytics (detection and tracking for video ingestion) and
+  Gradio (demo UI).
+- The commit history was rewritten once before the first push;
+  [`evals/sha_map.csv`](evals/sha_map.csv) maps the git shas recorded in the
+  eval runs to the published commits.
+
 ## Design documents
 
 In Spanish: [scope](docs/SCOPE.md), [architecture](docs/ARCHITECTURE.md),

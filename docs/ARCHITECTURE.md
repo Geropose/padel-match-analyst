@@ -49,8 +49,9 @@ scripts/          make_synthetic.py, ingest_video.py, build_space.py
 evals/            build_questions.py, questions.jsonl, run_eval.py, baselines.py
 ```
 
-Los imports solo van hacia abajo: `agent → tools → metrics → schema/court`, y
-`demo → agent, tools, store` (gradio solo en `demo/`).
+Los imports solo van hacia abajo: `agent → tools → metrics → schema/court`;
+`demo → agent, tools, store` (gradio solo en `demo/`), y
+`evals → agent, tools, metrics, schema, store` (nunca `ingest`).
 `metrics` nunca importa `agent`; nada del núcleo importa `ingest`;
 `ingest/detect.py` importa `ultralytics` dentro de la función que lo usa, así
 que el CI nunca lo instala. `tests/test_layers.py` lo hace cumplir analizando
@@ -131,8 +132,6 @@ lanza un único `EventTableError` con todas las violaciones, no solo la primera.
 Todas reciben `(events, player, start_s, end_s)` con ventana
 `start_s ≤ t < end_s` (por defecto, todo el partido). `dt = 1 / sample_rate_hz`.
 
-| métrica | definición | unidad |
-|---|---|---|
 Dos definiciones compartidas (D-22):
 
 - **Tramo continuo (run)**: secuencia máxima de muestras visibles unidas por

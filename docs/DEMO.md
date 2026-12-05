@@ -79,10 +79,19 @@ Se graba la demo **local** con `ollama:qwen3.5:9b`, el modelo del eval, para
 que lo que se ve coincida con los números de RESULTS.md. Solo hay datos
 sintéticos y texto: ninguna persona, nada derivado de un video.
 
-Preparación: ventana del navegador a 1280 × 800, zoom 100 %, partido
-`synthetic-01`, conversación vacía. Herramienta sugerida: ScreenToGif
-(Windows) o `ffmpeg` sobre una captura de OBS; 10–12 fps, menos de 5 MB.
-Guardar como `docs/img/demo.gif`.
+Preparación: ventana del navegador a 1280 × 960 (así entran los botones de
+revisión), zoom 100 %, partido `synthetic-01`, conversación vacía.
+Herramienta sugerida: ScreenToGif (Windows) o `ffmpeg` sobre una captura de
+OBS; menos de 5 MB. Guardar como `docs/img/demo.gif`.
+
+**Cómo se grabó el GIF del repo** (2026-12-05, 42 s, 1,7 MB). Un script de
+Playwright con Edge sin ventana siguió los seis pasos contra la demo local,
+sacó una captura cada 0,15 s y armó el GIF con Pillow (reducido a 960 px de
+ancho). Las esperas del modelo se muestran acortadas a 2 s; todo lo demás va
+a velocidad real y las respuestas no se editaron. El script no está en el
+repo: es una herramienta de grabación y no una dependencia del proyecto.
+
+![Demo: pregunta cuantitativa, aclaración, abstención y recomendación aprobada](img/demo.gif)
 
 | # | acción | lo que tiene que verse | por qué está |
 |---|---|---|---|

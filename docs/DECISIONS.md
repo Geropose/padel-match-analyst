@@ -439,3 +439,34 @@ test falla si el bloque del README no coincide con lo que genera el script.
 su run id. El README es lo primero que lee alguien, así que conviene que
 muestre resultados, pero no puede tener números escritos a mano.
 **Descartada.** Un README sin números, solo con un enlace a RESULTS.md.
+
+## D-34 · Correcciones de la revisión externa, parte 1 — **Aceptada** (2026-12-05)
+
+**Contexto.** La revisión externa (hallazgos 1, 3, 5, 11, 14 y 17) encontró
+casos en los que la capa determinística o el verificador dejaban pasar un dato
+que no era válido. Arreglarlos obliga a fijar tres reglas que no estaban
+escritas.
+**Decisión 1: un valor no medible no es evidencia.** Si no hay pasos medibles
+(ningún par de muestras visibles seguidas), `metrics.distance_covered` devuelve
+NaN, como ya hacía la velocidad. Antes devolvía 0 m. Las herramientas
+convierten cualquier NaN en `insufficient_coverage`, aunque la cobertura sea
+≥ 0,5. Un ranking con algún jugador no medible se rechaza y nombra a los
+jugadores. Quedarse quieto sigue siendo una medición de 0 m.
+**Decisión 2: minutos con un segmento.** Los minutos son siempre el reloj del
+partido. «Los últimos N minutos» con un segmento se cuentan desde el final del
+segmento. Un rango de minutos con un segmento tiene que caer dentro del
+segmento. Si no cae, o si el segmento no existe, el agente pide la ventana en
+vez de adivinarla.
+**Decisión 3: el verificador compara número y unidad.** Un número del borrador
+pasa solo si coincide con un valor de la evidencia de la misma clase de unidad
+(metros, velocidad, porcentaje, tiempo). Sin unidad escrita, pasa si coincide
+con cualquiera. Los números de la pregunta ya no se aceptan. Las únicas
+referencias temporales aceptadas son los bordes y el largo de la ventana en
+minutos y los números de los segmentos del partido. No se controla a qué
+jugador se atribuye un número.
+**Además.** Un ranking por segundos en una zona ordena por segundos, no por
+fracción. El id de un partido tiene que cumplir `MATCH_ID_PATTERN`. Un
+fallback sin evidencia de respuesta termina en una abstención real.
+**Descartadas.** Devolver 0 m con una advertencia (el número saldría igual
+como dato); interpretar los minutos como relativos al segmento (choca con
+q-quant-019, que usa el reloj del partido).

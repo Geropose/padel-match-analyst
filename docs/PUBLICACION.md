@@ -15,7 +15,7 @@ Se corren desde la raíz del repo, en Git Bash. Resultado del 2026-12-05, sobre
 | Archivos de secretos alguna vez agregados | `git log --all --diff-filter=A --name-only --format= \| grep -E "(^\|/)\.env$\|credentials\|\.pem$\|\.key$"` | nada | nada |
 | Video o imágenes en el historial | `git log --all --diff-filter=A --name-only --format= \| grep -Ei "\.(mp4\|mov\|avi\|mkv\|jpg\|jpeg\|png\|gif\|webp)$"` | solo `docs/img/` sin personas | `docs/img/demo.gif`, `docs/img/trace-q-quant-017.png` |
 | Datos crudos | `git log --all --name-only --format= \| grep -c "^data/raw/"` | `0` | `0` |
-| Nombres que no van en el repo | `git log --all -p \| grep -i -c "padel[t]racker"` | `0` | `4`, todas del comando de esta fila: `e97eb3e` lo agregó con el nombre escrito y el commit de este archivo lo enmascara (2 en `main`); las otras 2 están en las refs locales de respaldo de la reescritura, que no se publican |
+| Nombres que no van en el repo | `git log --all -p \| grep -i -c "padel[t]racker"` | `0` | `2`, las dos del comando de esta fila en `main`: `e97eb3e` lo agregó con el nombre escrito y `15fa47d` lo enmascara. Las refs de respaldo de la reescritura ya no están en el repo (D-36) |
 | Archivos grandes (> 2 MB) | `git rev-list --objects --all \| git cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' \| awk '$1=="blob" && $2>2000000'` | solo datos sintéticos | `data/matches/synthetic-02/events.csv` (2,2 MB) |
 | Emails de autor y committer | `git log --all --format='%ae%n%ce' \| sort -u` | solo la dirección `noreply` de GitHub | solo `noreply` |
 | Enlaces relativos de los `.md` | revisión con un script de Python al cerrar la fase 6 (no está en el repo) | todos existen | todos existen |

@@ -201,11 +201,11 @@ autor y la licencia en `data/raw/SOURCE.md` (ignorado por git, igual que el
 video). El repo publica solo eventos anonimizados y, si la licencia CC BY lo
 requiere, la atribución al autor del video.
 
-**Candidato** (verificado el 2026-12-03): `youtube.com/watch?v=ICyRc9YmUtg`,
-canal "Padel a Full", licencia "atribución de Creative Commons (permite
-reutilización)", 1080p, 41 min, cámara fija detrás del fondo. Reserva:
-`JRSIIy3idJ8` (mismo canal, misma licencia y mismo tipo de cámara).
-Descartados de la misma búsqueda: partidos de menores (privacidad) y uno
+**Candidato** (verificado el 2026-12-03): un partido de un canal de YouTube
+con licencia "atribución de Creative Commons (permite reutilización)", 1080p,
+41 min, cámara fija detrás del fondo, y uno de reserva del mismo canal, con la
+misma licencia y el mismo tipo de cámara. El enlace y el canal están en
+`data/raw/SOURCE.md`, no en el repo (D-36). Descartados de la misma búsqueda: partidos de menores (privacidad) y uno
 filmado con gran angular desde el costado (sin homografía estable).
 
 **Consecuencias técnicas.** La cámara está baja (~2 m), así que las esquinas
@@ -497,3 +497,27 @@ haría que la próxima corrida repitiera la asimetría.
 **Descartadas.** Correr ahora la línea de base corregida sobre test (segunda
 corrida de test de v1); reescribir los resultados publicados de la línea de
 base (no se tocan corridas ni `summary.json`).
+
+## D-36 · Refs de respaldo fuera del repo y video candidato sin enlace — **Aceptada** (2026-12-05)
+
+**Contexto.** La revisión externa marcó dos cosas para que decida el dueño. La
+rama `backup/before-strip-coauthor` y `refs/original` guardaban el historial
+anterior a la reescritura, con las líneas Co-Authored-By: un `git push --all`
+o `--mirror` las habría publicado (hallazgo 15). D-19 daba el enlace del
+video candidato y el nombre del canal, que apuntan a personas identificables,
+aunque la licencia lo permita (hallazgo 16).
+**Decisión 1.** Las dos refs se guardan en un bundle fuera del repo
+(`padel-match-analyst-history-backup.bundle`, verificado con `git bundle
+verify`) y se borran del repo. No se corre `gc`: los objetos siguen en el
+reflog local hasta que expire.
+**Decisión 2.** D-19 describe el video sin enlace ni canal. Esos datos pasan a
+`data/raw/SOURCE.md`, que git ignora. El video todavía no se usó: el repo solo
+tiene partidos sintéticos, así que no hace falta atribución. El historial ya
+pusheado conserva el enlace; sacarlo de ahí obliga a reescribir casi todos los
+commits y los 47 hashes de `evals/sha_map.csv`, y no se hace.
+**Por qué.** El bundle conserva todo sin dejar en el repo refs que un push
+pueda publicar. Para el video, el costo de reescribir el historial es mucho
+mayor que el de un enlace a un video público con licencia CC BY.
+**Descartadas.** Dejar las refs y confiar en no usar `--all`; un hook
+`pre-push` (protege, pero deja las refs); reescribir el historial para sacar
+el enlace.

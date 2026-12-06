@@ -181,9 +181,10 @@ Video ingestion needs the `video` extra and is never installed in CI.
 - Third-party libraries: LangGraph (agent graph and interrupts), Langfuse
   (tracing), Ultralytics (detection and tracking for video ingestion) and
   Gradio (demo UI).
-- The commit history was rewritten once before the first push;
-  [`evals/sha_map.csv`](evals/sha_map.csv) maps the git shas recorded in the
-  eval runs to the published commits.
+- The commit history was rewritten twice: once before the first push, and
+  once to remove a name from one file in the publication checklist
+  ([D-37](docs/DECISIONS.md)). [`evals/sha_map.csv`](evals/sha_map.csv) maps
+  the git shas recorded in the eval runs to the published commits.
 
 ## Design documents
 

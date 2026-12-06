@@ -521,3 +521,28 @@ mayor que el de un enlace a un video público con licencia CC BY.
 **Descartadas.** Dejar las refs y confiar en no usar `--all`; un hook
 `pre-push` (protege, pero deja las refs); reescribir el historial para sacar
 el enlace.
+
+## D-37 · Se reescribe el historial desde el checklist de publicación — **Aceptada** (2026-12-06)
+
+**Contexto.** La revisión externa (hallazgo 4) encontró un nombre que no va en
+el repo, escrito en `docs/PUBLICACION.md` por el commit que creó el
+checklist, que ya estaba en `origin/main`. Un commit posterior lo enmascaraba,
+pero el historial lo conservaba. El dueño confirmó que el nombre no tiene que
+estar en el repo.
+**Decisión.** Se reescribe `main` desde ese commit con `git filter-branch
+--tree-filter`, que en `docs/PUBLICACION.md` reemplaza el nombre por el
+patrón enmascarado (`padel[t]racker`). Cambian 16 commits: el contenido solo
+en los 4 que tenían el nombre, una línea en cada uno. Autores, fechas y
+mensajes no cambian, y el árbol final es idéntico. `evals/sha_map.csv`
+actualiza las 2 filas que apuntaban a commits reescritos. Las 45 filas de las
+corridas citadas apuntan a commits anteriores y no cambian. Antes de
+reescribir, `main` se guardó en un bundle fuera del repo
+(`padel-match-analyst-main-before-name-rewrite.bundle`).
+**Consecuencias.** El remoto tiene el historial anterior: un push común se
+rechaza. El dueño reemplaza el remoto antes de pasar el repo a público
+(PUBLICACION.md, paso 4). Una corrida local de dev que no está citada
+(`20261205T185522Z-agent-dev`) guarda un sha que ya no existe; su
+`summary.json` no se edita.
+**Descartadas.** Dejar el nombre en el historial; reescribir solo el remoto
+con un repo nuevo sin tocar el historial local (el próximo push lo volvería a
+subir).

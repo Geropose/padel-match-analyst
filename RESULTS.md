@@ -9,7 +9,9 @@ edited by hand.
 
 The *git sha* of each run is the commit it ran from, as recorded at run time.
 The history was rewritten once on 2026-12-05, before the first push, and that
-changed every commit id. [`evals/sha_map.csv`](evals/sha_map.csv) maps each
+changed every commit id. A second rewrite on 2026-12-06 changed the commits
+from the publication checklist onward, after every cited run
+([D-37](docs/DECISIONS.md)). [`evals/sha_map.csv`](evals/sha_map.csv) maps each
 recorded sha to its commit in this history; the run records are left as they
 came out.
 

@@ -14,7 +14,7 @@ de construcción activa la lista de recortes de SCOPE.md.
 | 4 · Observabilidad y costo | Langfuse, corridas etiquetadas, RESULTS.md, captura de traza, un caso de depuración | 2–3 h | 1,5 h | RESULTS.md |
 | 5 · Demo y despliegue | app en Gradio, límite de uso, instrucciones del Space, guion del GIF | 2–3 h | 1,5 h | el dueño graba el GIF (recorte 1, D-31; antes: el dueño crea el Space) |
 | 6 · Documentación y publicación | README en inglés, checklist de publicación | 2 h | 2 h | el dueño hace el push y pasa el repo a público |
-| 7 · Examen | entrevista simulada de 20 preguntas en una sesión nueva, DEFENSE.md | — | 2–3 h (+ estudio) | temas flojos estudiados y sesión repetida |
+| 7 · Examen | entrevista simulada de 20 preguntas en una sesión nueva; las notas del examen son internas y quedan fuera del repo | — | 2–3 h (+ estudio) | temas flojos estudiados y sesión repetida |
 | **total** | | **21–28 h** | **19–20 h** | calendario: 2 a 4 semanas en segundo plano |
 
 ## Secuencia de commits de la fase 1 (planificada)
